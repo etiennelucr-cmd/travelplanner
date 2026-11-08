@@ -623,15 +623,61 @@ if section == '🌦️ Météo':
         st.markdown('<div class="tp-weather-grid">'+cards+'</div>',unsafe_allow_html=True)
     except Exception as exc:st.warning('Météo temporairement indisponible : '+str(exc))
 
+def destination_key(value):
+    """Clé de comparaison tolérante aux accents et ponctuations."""
+    value=norm(value)
+    value=re.sub(r"[^a-z0-9]+", " ", value)
+    return ' '.join(value.split())
+
+# Variantes courantes entre les libellés importés et le catalogue.
+DESTINATION_ALIASES={
+    'constanta':'constanta', 'constantza':'constanta',
+    'dnipro':'dnipro', 'dnepropetrovsk':'dnipro', 'dnipropetrovsk':'dnipro',
+    'prague':'praha', 'praha':'praha',
+    'vienna':'vienne', 'wien':'vienne', 'vienne':'vienne',
+    'brussels':'bruxelles', 'brussel':'bruxelles', 'bruxelles':'bruxelles',
+    'london':'londres', 'londres':'londres',
+    'florence':'firenze', 'firenze':'firenze',
+    'venise':'venezia', 'venezia':'venezia',
+    'rome':'roma', 'roma':'roma',
+    'munich':'munchen', 'muenchen':'munchen', 'munchen':'munchen',
+    'cologne':'koln', 'koeln':'koln', 'koln':'koln',
+    'brighton and hove':'brighton',
+    'cesky krumlov':'cesky krumlov',
+}
+
+def destination_alias(value):
+    key=destination_key(value)
+    return DESTINATION_ALIASES.get(key,key)
+
+def destination_already_saved(city, trips):
+    """Exclut les villes enregistrées, y compris dans les trajets multi-villes."""
+    target=destination_alias(city)
+    if not target: return False
+    for trip in trips:
+        name=str(trip.get('name',''))
+        # Le nom complet couvre les voyages libellés « Ville (pays) ».
+        candidates=[name,*split_destinations(name)]
+        for candidate in candidates:
+            key=destination_alias(candidate)
+            if key==target: return True
+            # Mot ou groupe de mots complet : évite Paris dans Parisot.
+            if re.search(r'(?<![a-z0-9])'+re.escape(target)+r'(?![a-z0-9])',key):
+                return True
+            # Pour les alias, détecter aussi les variantes intégrées dans le titre.
+            for variant,canonical in DESTINATION_ALIASES.items():
+                if canonical==target and re.search(r'(?<![a-z0-9])'+re.escape(variant)+r'(?![a-z0-9])',key):
+                    return True
+    return False
+
 if section == '💡 Idées':
     st.subheader('💡 Idées de prochaines destinations')
     st.caption('Des villes nouvelles inspirées des pays où tu as déjà voyagé, sans doublons avec tes destinations enregistrées.')
     catalog=read_json(ROOT/'data'/'europe-cities.json',{})
     visited_countries=Counter(country_for(part,t.get('country','')) for t in all_trips for part in split_destinations(t.get('name','')) if original_status(t)=='past')
     # Un véritable mélange de destinations de plusieurs pays, pas seulement du pays le plus fréquent.
-    existing={norm(part) for t in all_trips for part in split_destinations(t.get('name',''))}
     available=[(country,city) for country,cities in catalog.items() for city in cities
-               if norm(city) not in existing and country_for(city,country)==country]
+               if not destination_already_saved(city,all_trips) and country_for(city,country)==country]
     countries_with_trips={c for c in visited_countries if c}
     choices=['🎲 Toutes les destinations inédites','🌍 Pays déjà visités']+sorted(catalog)
     selection=st.selectbox('Découvrir',choices,key='ideacountry')
