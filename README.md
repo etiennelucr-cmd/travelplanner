@@ -13,3 +13,5 @@
 
 ## Portée
 Cette version est une adaptation fonctionnelle simplifiée, **pas une reproduction exacte** de l'interface JavaScript originale. Les fonctions météo, itinéraires et géocodage en ligne ne sont pas migrées. La carte utilise les coordonnées de centres-villes fournies par le correctif V6.1.
+
+- **V6.6** : Sécurisation de l'association ville -> pays (`country_for` et `COUNTRY_OVERRIDES`) pour éviter l'affichage du globe (`🌍`) sur des villes françaises comme Toulon.

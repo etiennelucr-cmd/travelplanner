@@ -142,7 +142,7 @@ COUNTRY_OVERRIDES = {
     'seville': 'Espagne', 'valence': 'Espagne', 'bilbao': 'Espagne', 'lisbonne': 'Portugal',
     'porto': 'Portugal', 'vienne': 'Autriche', 'salzbourg': 'Autriche', 'luxembourg': 'Luxembourg',
     'prague': 'République tchèque', 'copenhague': 'Danemark', 'varsovie': 'Pologne', 'monaco': 'Monaco',
-    'minsk': 'Biélorussie', 'molde': 'Norvège', 'oslo': 'Norvège', 'bergen': 'Norvège', 'tromso': 'Norvège'
+    'minsk': 'Biélorussie', 'molde': 'Norvège', 'oslo': 'Norvège', 'bergen': 'Norvège', 'tromso': 'Norvège', 'antibes': 'France', 'cannes': 'France'
 }
 @st.cache_data
 def city_country_catalog():
@@ -164,6 +164,7 @@ def country_for(name,explicit=''):
     for part in split_destinations(name):
         key=norm(part)
         if key in lookup: return lookup[key]
+        if key in COUNTRY_OVERRIDES: return COUNTRY_OVERRIDES[key]
     return ''
 
 COUNTRY_CODES = {
