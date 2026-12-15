@@ -7,7 +7,12 @@
     "Vlorë",
     "Gjirokastër",
     "Sarandë",
-    "Korçë"
+    "Korçë",
+    "Krujë",
+    "Apollonia",
+    "Pogradec",
+    "Ksamil",
+    "Himara"
   ],
   "Allemagne": [
     "Berlin",
@@ -34,14 +39,28 @@
     "Wurtzbourg",
     "Coblence",
     "Rostock",
-    "Essen"
+    "Essen",
+    "Heilbronn",
+    "Augsbourg",
+    "Ulm",
+    "Garmisch-Partenkirchen",
+    "Baden-Baden",
+    "Weimar",
+    "Erfurt",
+    "Münster",
+    "Kiel",
+    "Magdebourg"
   ],
   "Andorre": [
     "Andorre-la-Vieille",
     "Escaldes-Engordany",
     "Encamp",
     "Ordino",
-    "La Massana"
+    "La Massana",
+    "Canillo",
+    "Sant Julià de Lòria",
+    "Soldeu",
+    "El Pas de la Casa"
   ],
   "Autriche": [
     "Vienne",
@@ -52,7 +71,15 @@
     "Hallstatt",
     "Klagenfurt",
     "Bregenz",
-    "Villach"
+    "Villach",
+    "Eisenstadt",
+    "Krems an der Donau",
+    "Melk",
+    "Dürnstein",
+    "Innsbruck Nordkette",
+    "Bad Ischl",
+    "Zell am See",
+    "Gmunden"
   ],
   "Belgique": [
     "Bruxelles",
@@ -70,21 +97,40 @@
     "Charleroi",
     "Spa",
     "Ypres",
-    "Durbuy"
+    "Durbuy",
+    "Louvain-la-Neuve",
+    "Chimay",
+    "Bouillon",
+    "Rochefort",
+    "Hasselt",
+    "Genk",
+    "Courtrai",
+    "Alost",
+    "Tienen",
+    "Waterloo"
   ],
   "Biélorussie": [
     "Minsk",
     "Brest",
     "Grodno",
     "Vitebsk",
-    "Gomel"
+    "Gomel",
+    "Polotsk",
+    "Nesvizh",
+    "Mir",
+    "Pinsk"
   ],
   "Bosnie-Herzégovine": [
     "Sarajevo",
     "Mostar",
     "Banja Luka",
     "Trebinje",
-    "Jajce"
+    "Jajce",
+    "Blagaj",
+    "Počitelj",
+    "Travnik",
+    "Bihać",
+    "Konjic"
   ],
   "Bulgarie": [
     "Sofia",
@@ -94,7 +140,13 @@
     "Veliko Tarnovo",
     "Nessebar",
     "Roussé",
-    "Bansko"
+    "Bansko",
+    "Koprivshtitsa",
+    "Melnik",
+    "Kazanlak",
+    "Troyan",
+    "Sozopol",
+    "Balchik"
   ],
   "Chypre": [
     "Nicosie",
@@ -102,7 +154,11 @@
     "Larnaca",
     "Paphos",
     "Ayia Napa",
-    "Famagouste"
+    "Famagouste",
+    "Kyrenia",
+    "Omodos",
+    "Lefkara",
+    "Protarpas"
   ],
   "Croatie": [
     "Zagreb",
@@ -116,7 +172,14 @@
     "Trogir",
     "Hvar",
     "Osijek",
-    "Makarska"
+    "Makarska",
+    "Korčula",
+    "Mljet",
+    "Primošten",
+    "Rastoke",
+    "Samobor",
+    "Varaždin",
+    "Opatija"
   ],
   "Danemark": [
     "Copenhague",
@@ -126,7 +189,13 @@
     "Ribe",
     "Roskilde",
     "Esbjerg",
-    "Helsingør"
+    "Helsingør",
+    "Skagen",
+    "Dragør",
+    "Kronborg",
+    "Frederiksborg",
+    "Bornholm",
+    "Viborg"
   ],
   "Espagne": [
     "Madrid",
@@ -153,7 +222,23 @@
     "Burgos",
     "Oviedo",
     "Santander",
-    "Ronda"
+    "Ronda",
+    "Cuenca",
+    "Ávila",
+    "Cáceres",
+    "Mérida",
+    "Ubeda",
+    "Baeza",
+    "Sitges",
+    "Cadaqués",
+    "Figueres",
+    "Pamplona",
+    "Logroño",
+    "Vitoria-Gasteiz",
+    "Almería",
+    "Jerez de la Frontera",
+    "Marbella",
+    "Peñíscola"
   ],
   "Estonie": [
     "Tallinn",
@@ -161,7 +246,11 @@
     "Pärnu",
     "Narva",
     "Viljandi",
-    "Haapsalu"
+    "Haapsalu",
+    "Kuressaare",
+    "Rakvere",
+    "Valga",
+    "Võru"
   ],
   "Finlande": [
     "Helsinki",
@@ -172,7 +261,13 @@
     "Porvoo",
     "Lahti",
     "Kuopio",
-    "Savonlinna"
+    "Savonlinna",
+    "Rauma",
+    "Naantali",
+    "Hämeenlinna",
+    "Inari",
+    "Levi",
+    "Vaasa"
   ],
   "France": [
     "Paris",
@@ -235,7 +330,77 @@
     "Quimper",
     "Ajaccio",
     "Bastia",
-    "Toulon"
+    "Toulon",
+    "Honfleur",
+    "Deauville",
+    "Trouville-sur-Mer",
+    "Cabourg",
+    "Étretat",
+    "Fécamp",
+    "Granville",
+    "Dinard",
+    "Cancale",
+    "Saint-Jean-de-Luz",
+    "Hendaye",
+    "Arcachon",
+    "Royan",
+    "Collioure",
+    "Cassis",
+    "Bandol",
+    "Saint-Tropez",
+    "Hyères",
+    "Porquerolles",
+    "Bonifacio",
+    "Calvi",
+    "Propriano",
+    "Chamonix-Mont-Blanc",
+    "Megève",
+    "Morzine",
+    "Val-d'Isère",
+    "Briançon",
+    "Gap",
+    "Gérardmer",
+    "Le Puy-en-Velay",
+    "Rocamadour",
+    "Sarlat-la-Canéda",
+    "Conques",
+    "Saint-Cirq-Lapopie",
+    "Blois",
+    "Chambord",
+    "Chenonceau",
+    "Amboise",
+    "Chinon",
+    "Saumur",
+    "Beaune",
+    "Mâcon",
+    "Épernay",
+    "Cognac",
+    "Vitré",
+    "Fougères",
+    "Locronan",
+    "Pont-Aven",
+    "Pérouges",
+    "Cordes-sur-Ciel",
+    "Mirepoix",
+    "Uzès",
+    "Aigues-Mortes",
+    "Gordes",
+    "Roussillon",
+    "Sainte-Mère-Église",
+    "Bayeu",
+    "Bayeux",
+    "Guérande",
+    "Le Croisic",
+    "Pornic",
+    "Châtillon-sur-Chalaronne",
+    "Thonon-les-Bains",
+    "Évian-les-Bains",
+    "Sisteron",
+    "Grasse",
+    "Vence",
+    "Saint-Paul-de-Vence",
+    "Vallon-Pont-d'Arc",
+    "Bormes-les-Mimosas"
   ],
   "Grèce": [
     "Athènes",
@@ -251,7 +416,17 @@
     "Ioannina",
     "Volos",
     "Kavala",
-    "Rethymnon"
+    "Rethymnon",
+    "Santorin",
+    "Mykonos",
+    "Milos",
+    "Paros",
+    "Naxos",
+    "Olympie",
+    "Mycènes",
+    "Épidaure",
+    "Monemvasia",
+    "Météores"
   ],
   "Hongrie": [
     "Budapest",
@@ -262,7 +437,13 @@
     "Eger",
     "Sopron",
     "Miskolc",
-    "Szentendre"
+    "Szentendre",
+    "Visegrád",
+    "Esztergom",
+    "Tihany",
+    "Hollókő",
+    "Tokaj",
+    "Keszthely"
   ],
   "Irlande": [
     "Dublin",
@@ -273,7 +454,14 @@
     "Waterford",
     "Killarney",
     "Sligo",
-    "Drogheda"
+    "Drogheda",
+    "Dingle",
+    "Cliffs of Moher",
+    "Cobh",
+    "Kinsale",
+    "Westport",
+    "Trim",
+    "Glendalough"
   ],
   "Islande": [
     "Reykjavik",
@@ -282,7 +470,13 @@
     "Húsavík",
     "Vík",
     "Ísafjörður",
-    "Egilsstaðir"
+    "Egilsstaðir",
+    "Höfn",
+    "Seyðisfjörður",
+    "Stykkishólmur",
+    "Grundarfjörður",
+    "Skógafoss",
+    "Jökulsárlón"
   ],
   "Italie": [
     "Rome",
@@ -324,14 +518,33 @@
     "Rimini",
     "San Gimignano",
     "Orvieto",
-    "Arezzo"
+    "Arezzo",
+    "Pompéi",
+    "Herculanum",
+    "Ravello",
+    "Positano",
+    "Portofino",
+    "Cinque Terre",
+    "Varenna",
+    "Bellagio",
+    "Sirmione",
+    "Spoleto",
+    "Gubbio",
+    "Urbino",
+    "Vicenza",
+    "Trapani",
+    "Noto",
+    "Raguse",
+    "Cefalù",
+    "Alghero"
   ],
   "Kosovo": [
     "Pristina",
     "Prizren",
     "Peć",
     "Gjakova",
-    "Mitrovica"
+    "Mitrovica",
+    "Novobërdë"
   ],
   "Lettonie": [
     "Riga",
@@ -340,13 +553,18 @@
     "Daugavpils",
     "Cēsis",
     "Sigulda",
-    "Ventspils"
+    "Ventspils",
+    "Kuldīga",
+    "Bauska",
+    "Turaida",
+    "Aglona"
   ],
   "Liechtenstein": [
     "Vaduz",
     "Schaan",
     "Balzers",
-    "Triesenberg"
+    "Triesenberg",
+    "Eschen"
   ],
   "Lituanie": [
     "Vilnius",
@@ -355,7 +573,11 @@
     "Trakai",
     "Šiauliai",
     "Panevėžys",
-    "Palanga"
+    "Palanga",
+    "Nida",
+    "Druskininkai",
+    "Birštonas",
+    "Kernavė"
   ],
   "Luxembourg": [
     "Luxembourg",
@@ -363,7 +585,11 @@
     "Vianden",
     "Echternach",
     "Clervaux",
-    "Diekirch"
+    "Diekirch",
+    "Larochette",
+    "Bourscheid",
+    "Mondorf-les-Bains",
+    "Esch-sur-Sûre"
   ],
   "Macédoine du Nord": [
     "Skopje",
@@ -371,7 +597,10 @@
     "Bitola",
     "Tetovo",
     "Prilep",
-    "Struga"
+    "Struga",
+    "Kruševo",
+    "Kratovo",
+    "Stobi"
   ],
   "Malte": [
     "La Valette",
@@ -381,18 +610,28 @@
     "Rabat",
     "Victoria",
     "Marsaxlokk",
-    "Birgu"
+    "Birgu",
+    "Dingli",
+    "Mġarr",
+    "Gozo",
+    "Comino"
   ],
   "Moldavie": [
     "Chișinău",
     "Orhei",
     "Bălți",
     "Soroca",
-    "Tiraspol"
+    "Tiraspol",
+    "Orheiul Vechi",
+    "Cricova",
+    "Tighina"
   ],
   "Monaco": [
     "Monaco",
-    "Monte-Carlo"
+    "Monte-Carlo",
+    "Fontvieille",
+    "Larvotto",
+    "La Condamine"
   ],
   "Monténégro": [
     "Podgorica",
@@ -402,7 +641,12 @@
     "Cetinje",
     "Bar",
     "Ulcinj",
-    "Tivat"
+    "Tivat",
+    "Perast",
+    "Sveti Stefan",
+    "Žabljak",
+    "Durmitor",
+    "Virpazar"
   ],
   "Norvège": [
     "Oslo",
@@ -415,7 +659,14 @@
     "Bodø",
     "Lillehammer",
     "Molde",
-    "Narvik"
+    "Narvik",
+    "Flåm",
+    "Geiranger",
+    "Lofoten",
+    "Reine",
+    "Svolvær",
+    "Aurland",
+    "Røros"
   ],
   "Pays-Bas": [
     "Amsterdam",
@@ -445,7 +696,15 @@
     "Vlissingen",
     "Hoorn",
     "Harlingen",
-    "Leeuwarden"
+    "Leeuwarden",
+    "Giethoorn",
+    "Kinderdijk",
+    "Zaanse Schans",
+    "Naarden",
+    "Edam",
+    "Monnickendam",
+    "Marken",
+    "Willemstad"
   ],
   "Pologne": [
     "Varsovie",
@@ -464,7 +723,13 @@
     "Białystok",
     "Sopot",
     "Gdynia",
-    "Częstochowa"
+    "Częstochowa",
+    "Wieliczka",
+    "Auschwitz",
+    "Kazimierz Dolny",
+    "Malbork",
+    "Zamość",
+    "Karpacz"
   ],
   "Portugal": [
     "Lisbonne",
@@ -483,7 +748,15 @@
     "Funchal",
     "Ponta Delgada",
     "Viseu",
-    "Tomar"
+    "Tomar",
+    "Nazaré",
+    "Batalha",
+    "Alcobaça",
+    "Monsaraz",
+    "Tavira",
+    "Sagres",
+    "Ericeira",
+    "Vila Nova de Gaia"
   ],
   "République tchèque": [
     "Prague",
@@ -495,7 +768,12 @@
     "Karlovy Vary",
     "Kutná Hora",
     "Liberec",
-    "České Budějovice"
+    "České Budějovice",
+    "Telč",
+    "Tábor",
+    "Mariánské Lázně",
+    "Mikulov",
+    "Kroměříž"
   ],
   "Roumanie": [
     "Bucarest",
@@ -509,7 +787,13 @@
     "Sighișoara",
     "Sinaia",
     "Alba Iulia",
-    "Craiova"
+    "Craiova",
+    "Bran",
+    "Hunedoara",
+    "Viscri",
+    "Maramureș",
+    "Suceava",
+    "Biertan"
   ],
   "Royaume-Uni": [
     "Londres",
@@ -544,12 +828,23 @@
     "Winchester",
     "Chester",
     "Exeter",
-    "Durham"
+    "Durham",
+    "Stratford-upon-Avon",
+    "Windsor",
+    "Stonehenge",
+    "Cotswolds",
+    "Lake District",
+    "Snowdonia",
+    "Isle of Skye",
+    "St Andrews",
+    "Rye",
+    "Salisbury"
   ],
   "Saint-Marin": [
     "Saint-Marin",
     "Borgo Maggiore",
-    "Serravalle"
+    "Serravalle",
+    "Montegiardino"
   ],
   "Serbie": [
     "Belgrade",
@@ -557,7 +852,11 @@
     "Niš",
     "Subotica",
     "Kragujevac",
-    "Zrenjanin"
+    "Zrenjanin",
+    "Sremski Karlovci",
+    "Golubac",
+    "Đavolja Varoš",
+    "Zlatibor"
   ],
   "Slovaquie": [
     "Bratislava",
@@ -567,7 +866,12 @@
     "Banská Bystrica",
     "Trnava",
     "Poprad",
-    "Nitra"
+    "Nitra",
+    "Spišský Hrad",
+    "Bardejov",
+    "Banská Štiavnica",
+    "Čičmany",
+    "High Tatras"
   ],
   "Slovénie": [
     "Ljubljana",
@@ -578,7 +882,12 @@
     "Celje",
     "Ptuj",
     "Kranj",
-    "Postojna"
+    "Postojna",
+    "Lac de Bohinj",
+    "Škocjan",
+    "Velika Planina",
+    "Izola",
+    "Radovljica"
   ],
   "Suède": [
     "Stockholm",
@@ -593,7 +902,13 @@
     "Visby",
     "Kiruna",
     "Kalmar",
-    "Jönköping"
+    "Jönköping",
+    "Marstrand",
+    "Sigtuna",
+    "Falun",
+    "Ystad",
+    "Smögen",
+    "Gränna"
   ],
   "Suisse": [
     "Genève",
@@ -615,7 +930,15 @@
     "Thoune",
     "Coire",
     "Schaffhouse",
-    "Vevey"
+    "Vevey",
+    "Gruyères",
+    "Lavaux",
+    "Chillon",
+    "Lauterbrunnen",
+    "Grindelwald",
+    "Bellinzona",
+    "Stein am Rhein",
+    "Appenzell"
   ],
   "Turquie": [
     "Istanbul",
@@ -630,7 +953,14 @@
     "Çanakkale",
     "Eskişehir",
     "Bodrum",
-    "Fethiye"
+    "Fethiye",
+    "Cappadoce",
+    "Göreme",
+    "Éphèse",
+    "Pamukkale",
+    "Safranbolu",
+    "Mardin",
+    "Selçuk"
   ],
   "Ukraine": [
     "Kyiv",
@@ -640,9 +970,15 @@
     "Dnipro",
     "Tchernivtsi",
     "Oujhorod",
-    "Vinnytsia"
+    "Vinnytsia",
+    "Kamianets-Podilskyi",
+    "Khotyn",
+    "Uman",
+    "Chernihiv"
   ],
   "Vatican": [
-    "Cité du Vatican"
+    "Cité du Vatican",
+    "Musées du Vatican",
+    "Basilique Saint-Pierre"
   ]
 }

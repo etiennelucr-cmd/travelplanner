@@ -16,7 +16,7 @@ import random
 import streamlit as st
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='Travel Planner V6.4', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='Travel Planner V6.5', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -799,7 +799,7 @@ if section == '💡 Idées':
                     st.session_state.trips.append(item)
                     st.rerun()
 
-CATALOGUE_VISITES_V64 = {
+CATALOGUE_VISITES_V65 = {
     "Allemagne": {
         "Berlin": {
             "gare": {
@@ -1268,7 +1268,7 @@ CATALOGUE_VISITES_V64 = {
     }
 }
 
-def _haversine_km_v64(coord1, coord2):
+def _haversine_km_v65(coord1, coord2):
     lat1, lon1 = map(float, coord1)
     lat2, lon2 = map(float, coord2)
     dlat = math.radians(lat2 - lat1)
@@ -1281,11 +1281,11 @@ def _haversine_km_v64(coord1, coord2):
     )
     return 6371.0 * 2.0 * math.asin(min(1.0, math.sqrt(a)))
 
-def _marche_minutes_v64(coord1, coord2, vitesse_kmh=4.5, facteur_urbain=1.3):
-    dist_km = _haversine_km_v64(coord1, coord2) * facteur_urbain
+def _marche_minutes_v65(coord1, coord2, vitesse_kmh=4.5, facteur_urbain=1.3):
+    dist_km = _haversine_km_v65(coord1, coord2) * facteur_urbain
     return max(3, round((dist_km / vitesse_kmh) * 60))
 
-def construire_url_google_maps_v64(gare_adresse, etapes):
+def construire_url_google_maps_v65(gare_adresse, etapes):
     """Génère une URL Google Maps en boucle : Gare -> Étapes -> Gare."""
     origin = urllib.parse.quote(gare_adresse)
     destination = origin
@@ -1300,12 +1300,12 @@ def construire_url_google_maps_v64(gare_adresse, etapes):
         f"&origin={origin}&destination={destination}&waypoints={waypoints}&travelmode=walking"
     )
 
-def construire_url_lieu_google_maps_v64(adresse):
+def construire_url_lieu_google_maps_v65(adresse):
     """Génère une URL Google Maps de recherche/itinéraire vers une adresse précise."""
     return f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(adresse)}"
 
-def _obtenir_donnees_ville_v64(pays, ville, places_cache):
-    pays_map = CATALOGUE_VISITES_V64.get(pays, {})
+def _obtenir_donnees_ville_v65(pays, ville, places_cache):
+    pays_map = CATALOGUE_VISITES_V65.get(pays, {})
     if ville in pays_map:
         return pays_map[ville], True
     raw_places = places_cache.get(norm(ville), [])
@@ -1328,14 +1328,22 @@ def _obtenir_donnees_ville_v64(pays, ville, places_cache):
                 "duree_visite_min": 30,
                 "categorie": categorie,
             })
+    if not lieux_convertis:
+        lieux_convertis.append({
+            "nom": f"Découverte de {ville}",
+            "adresse": f"Centre-ville, {ville}, {pays}",
+            "coords": None,
+            "duree_visite_min": 60,
+            "categorie": "Destination",
+        })
     gare_info = {
         "nom": f"Gare centrale de {ville}",
         "adresse": f"Gare centrale, {ville}, {pays}",
-        "coords": lieux_convertis[0]["coords"] if lieux_convertis else None,
+        "coords": lieux_convertis[0]["coords"] if lieux_convertis and lieux_convertis[0].get("coords") else None,
     }
     return {"gare": gare_info, "lieux": lieux_convertis}, False
 
-def calculer_programme_v64(gare, lieux_bruts, temps_dispo_heures, max_lieux=8):
+def calculer_programme_v65(gare, lieux_bruts, temps_dispo_heures, max_lieux=8):
     """Sélectionne au maximum `max_lieux` lieux tenant dans le temps disponible aller-retour."""
     budget_min = temps_dispo_heures * 60
     lieux_candidats = lieux_bruts[:max_lieux]
@@ -1351,7 +1359,7 @@ def calculer_programme_v64(gare, lieux_bruts, temps_dispo_heures, max_lieux=8):
                 item["marche_depuis_prec_min"] = None
                 item["distance_depuis_prec_km"] = None
                 item["retour_gare_min"] = None
-                item["url_maps"] = construire_url_lieu_google_maps_v64(lieu["adresse"])
+                item["url_maps"] = construire_url_lieu_google_maps_v65(lieu["adresse"])
                 selection.append(item)
                 temps_cumule += visite_min
             else:
@@ -1364,7 +1372,7 @@ def calculer_programme_v64(gare, lieux_bruts, temps_dispo_heures, max_lieux=8):
             "duree_totale_min": temps_cumule,
             "duree_marche_totale_min": 0,
             "duree_visites_totale_min": sum(x.get("duree_visite_min", 30) for x in selection),
-            "url_itineraire_complet": construire_url_google_maps_v64(gare["adresse"], selection),
+            "url_itineraire_complet": construire_url_google_maps_v65(gare["adresse"], selection),
             "gare_localisee": False,
         }
 
@@ -1373,25 +1381,25 @@ def calculer_programme_v64(gare, lieux_bruts, temps_dispo_heures, max_lieux=8):
     point_actuel = gare_coords
 
     for lieu in lieux_candidats:
-        marche_etape = _marche_minutes_v64(point_actuel, lieu["coords"])
+        marche_etape = _marche_minutes_v65(point_actuel, lieu["coords"])
         visite_min = lieu.get("duree_visite_min", 30)
-        retour_gare_si_arret = _marche_minutes_v64(lieu["coords"], gare_coords)
+        retour_gare_si_arret = _marche_minutes_v65(lieu["coords"], gare_coords)
 
         cout_total_avec_retour = temps_cumule + marche_etape + visite_min + retour_gare_si_arret
         if cout_total_avec_retour <= budget_min:
             item = dict(lieu)
             item["marche_depuis_prec_min"] = marche_etape
-            item["distance_depuis_prec_km"] = round(_haversine_km_v64(point_actuel, lieu["coords"]), 2)
+            item["distance_depuis_prec_km"] = round(_haversine_km_v65(point_actuel, lieu["coords"]), 2)
             item["retour_gare_min"] = retour_gare_si_arret
-            item["url_maps"] = construire_url_lieu_google_maps_v64(lieu["adresse"])
+            item["url_maps"] = construire_url_lieu_google_maps_v65(lieu["adresse"])
             selection.append(item)
             temps_cumule += marche_etape + visite_min
             point_actuel = lieu["coords"]
         else:
             break
 
-    marche_retour_final = _marche_minutes_v64(point_actuel, gare_coords) if selection else 0
-    distance_retour_final = round(_haversine_km_v64(point_actuel, gare_coords), 2) if selection else 0.0
+    marche_retour_final = _marche_minutes_v65(point_actuel, gare_coords) if selection else 0
+    distance_retour_final = round(_haversine_km_v65(point_actuel, gare_coords), 2) if selection else 0.0
     duree_totale_min = temps_cumule + marche_retour_final
     duree_marche_totale_min = sum(x["marche_depuis_prec_min"] for x in selection) + marche_retour_final
     duree_visites_totale_min = sum(x.get("duree_visite_min", 30) for x in selection)
@@ -1404,7 +1412,7 @@ def calculer_programme_v64(gare, lieux_bruts, temps_dispo_heures, max_lieux=8):
         "duree_totale_min": duree_totale_min,
         "duree_marche_totale_min": duree_marche_totale_min,
         "duree_visites_totale_min": duree_visites_totale_min,
-        "url_itineraire_complet": construire_url_google_maps_v64(gare["adresse"], selection),
+        "url_itineraire_complet": construire_url_google_maps_v65(gare["adresse"], selection),
         "gare_localisee": True,
     }
 
@@ -1418,21 +1426,21 @@ if section == "🏛️ Visites":
     catalog_eu = read_json(ROOT / "data" / "europe-cities.json", {})
     places_cache = read_json(ROOT / "data" / "places-local.json", {})
 
-    pays_options = list(dict.fromkeys(list(CATALOGUE_VISITES_V64.keys()) + sorted(catalog_eu.keys())))
+    pays_options = list(dict.fromkeys(list(CATALOGUE_VISITES_V65.keys()) + sorted(catalog_eu.keys())))
     col_pays, col_ville, col_temps = st.columns([2, 2, 2])
     with col_pays:
-        pays = st.selectbox("Pays européen", pays_options, key="visitcountry_v64")
+        pays = st.selectbox("Pays / Destination", pays_options, key="visitcountry_v65")
     with col_ville:
-        villes_corr = list(CATALOGUE_VISITES_V64.get(pays, {}).keys())
+        villes_corr = list(CATALOGUE_VISITES_V65.get(pays, {}).keys())
         villes_eu = catalog_eu.get(pays, [])
         villes_options = list(dict.fromkeys(villes_corr + villes_eu))
-        ville = st.selectbox("Ville", villes_options, key="visitcity_v64")
+        ville = st.selectbox("Ville", villes_options, key="visitcity_v65")
     with col_temps:
-        temps_dispo = st.slider("Temps disponible (heures)", min_value=1, max_value=10, value=4, step=1, key="visittime_v64")
+        temps_dispo = st.slider("Temps disponible (heures)", min_value=1, max_value=10, value=4, step=1, key="visittime_v65")
 
-    donnees_ville, est_catalogue_complet = _obtenir_donnees_ville_v64(pays, ville, places_cache)
+    donnees_ville, est_catalogue_complet = _obtenir_donnees_ville_v65(pays, ville, places_cache)
     gare = donnees_ville["gare"]
-    programme = calculer_programme_v64(gare, donnees_ville["lieux"], temps_dispo, max_lieux=8)
+    programme = calculer_programme_v65(gare, donnees_ville["lieux"], temps_dispo, max_lieux=8)
 
     if est_catalogue_complet:
         st.info(f"🚉 **Gare de départ & retour :** {gare['nom']} — *{gare['adresse']}*")
@@ -1494,7 +1502,7 @@ if section == "🏛️ Visites":
         st.success(f"🏁 Retour prévu à **{gare['nom']}** ({gare['adresse']})")
 
         export_payload = {
-            "version": "V6.4",
+            "version": "V6.5",
             "pays": pays,
             "ville": ville,
             "temps_disponible_heures": temps_dispo,
