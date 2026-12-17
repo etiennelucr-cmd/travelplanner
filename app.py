@@ -22,10 +22,11 @@ import travel_v66 as v66
 import travel_v67 as v67
 import travel_v68 as v68
 import travel_v69 as v69
+import travel_v610 as v610
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.9', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.10', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -357,7 +358,8 @@ def htmlsafe(value):
 
 with st.sidebar:
     st.markdown('## ✈️ Travel Planner')
-    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées','🚆 Transports','🚉 Mobilité & gares','🏨 Hôtels']
+    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées','🚉 Mobilité & gares','🏨 Hôtels']
+    if st.session_state.get('tp_nav_selected') == '🚆 Transports': st.session_state['tp_nav_selected']='🚉 Mobilité & gares'
     if st.session_state.get('tp_nav_selected') not in nav_items:
         st.session_state['tp_nav_selected']=nav_items[0]
     with st.container(key='tp_nav_buttons'):
@@ -690,8 +692,12 @@ SEASON_BY_COUNTRY = {
     'Roumanie': ['🌸 Printemps', '🍂 Automne'], 'Bulgarie': ['🌸 Printemps', '☀️ Été', '🍂 Automne'],
 }
 @st.cache_data(ttl=86400, show_spinner=False)
+def cached_locations610(city,country):
+    return v610.locations(city,country)
+
+@st.cache_data(ttl=86400, show_spinner=False)
 def cached_idea_photo(city, country):
-    return v65.enrich(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
+    return v610.enrich(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
 
 def travel_banner(title, subtitle):
     st.markdown(f'<div class="tp63-banner"><h2>{safe(title)}</h2><p>{safe(subtitle)}</p></div>',unsafe_allow_html=True)
@@ -704,7 +710,10 @@ def public_feed66():
 def public_catalogue66(name):
     return v66.catalogue(name)
 
-if section == '🚆 Transports':
+if section == '🚉 Mobilité & gares':
+    mobility_view=st.radio('Service',['Comparateur de transports','Départs & arrivées en gare'],horizontal=True,key='mobility_view610')
+
+if section == '🚉 Mobilité & gares' and mobility_view=='Comparateur de transports':
     travel_banner('🚆 En route vers votre prochaine aventure','Train · Autocar · Covoiturage — comparez au même endroit')
     with st.form('tp63_transport'):
         a,b=st.columns(2)
@@ -746,7 +755,7 @@ if section == '🚆 Transports':
     with st.expander('Accès de secours aux transporteurs'):
         for name,url in v62.transport_links(origin,dest,day,hour,adults).items(): st.link_button(name,url)
 
-if section == '🚉 Mobilité & gares':
+if section == '🚉 Mobilité & gares' and mobility_view=='Départs & arrivées en gare':
     travel_banner('Horaires en gare','Retrouvez les trains au départ ou à l’arrivée de votre gare.')
     try:
         catalogue=public_catalogue66('gares-de-voyageurs')
@@ -772,10 +781,10 @@ if section == '🚉 Mobilité & gares':
         if saved and saved[0]==signature:
             st.markdown(f'<div class="tp67-board-title">{safe(mode)} · {day:%d/%m/%Y}</div>',unsafe_allow_html=True)
             for r in saved[1]:
-                st.markdown(f'<div class="tp67-train"><div class="tp67-time">{r["time"]:%H:%M}</div><div class="tp67-dest"><strong>{safe(r["head"])}</strong><small>{safe(r.get("kind","Train"))} · n° {safe(r["number"] or "Non renseigné")}</small></div></div>',unsafe_allow_html=True)
-                with st.expander('Détail du trajet · '+str(r['number'])):
+                st.markdown(f'<div class="tp67-train"><div class="tp67-time">{r["time"]:%H:%M}</div><div class="tp67-dest"><strong>{safe(r["head"])}</strong><small>{safe(r.get("kind","Train"))}{(" · n° "+safe(r["number"])) if r["number"] else ""}</small></div></div>',unsafe_allow_html=True)
+                with st.expander('Détail du trajet'+(' · '+str(r['number']) if r['number'] else '')):
                     st.caption('Arrivée / Départ · Gare desservie')
-                    st.markdown(v69.timeline(r.get('calls',[]),r.get('current_index',-1)),unsafe_allow_html=True)
+                    st.markdown(v610.timeline(r.get('calls',[]),r.get('current_index',-1)),unsafe_allow_html=True)
             if not saved[1]: st.info('Aucune circulation trouvée dans le flux pour cette sélection.')
             st.caption('Horaires théoriques SNCF · Temps réel non raccordé · Voies non renseignées')
         try:
@@ -793,7 +802,16 @@ if section == '🚉 Mobilité & gares':
 if section == '🏨 Hôtels':
     travel_banner('🏨 Votre prochaine escale','Trouvez un hébergement et préparez votre budget')
     city=st.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
-    hotel_country=st.text_input("Pays (pour la recherche géographique)",value="France")
+    hotel_country=st.text_input("Pays (facultatif, pour distinguer les homonymes)",value="")
+    if city.strip():
+        try:
+            options=cached_locations610(city,hotel_country)
+            if options:
+                selected_geo=st.selectbox('Destination identifiée',options,format_func=lambda p: f"{p['name']} · {p.get('admin1','')} · {p.get('country','')}")
+                hotel_country=selected_geo.get('country',hotel_country)
+            else: selected_geo=None
+        except Exception: selected_geo=None
+    else: selected_geo=None
     a,b=st.columns(2)
     start=a.date_input('Arrivée',value=date.today(),min_value=date.today())
     end=b.date_input('Départ',value=start+timedelta(days=1),min_value=start+timedelta(days=1))
@@ -814,7 +832,7 @@ if section == '🏨 Hôtels':
         if st.button('Rechercher sur Booking.com',type='primary'):
             st.session_state.pop('booking68',None)
             try:
-                geo=v69.geocode(city,hotel_country)
+                geo=selected_geo or v610.geocode(city,hotel_country)
                 if not geo: raise ValueError("Destination non identifiée")
                 base=v68.criteria(0,start,end,adults,rooms)
                 base.pop("city")
@@ -846,7 +864,7 @@ if section == '🏨 Hôtels':
         if endpoint: jobs['Partenaire hébergement']=lambda: v63.partner(endpoint,st.secrets.get('HOTEL_API_TOKEN',''),dict(city=city,checkin=str(start),checkout=str(end),adults=adults,rooms=rooms))
         with st.spinner('Recherche…'): rows,status=v63.aggregate(jobs)
         try:
-            geo=v69.geocode(city,hotel_country)
+            geo=selected_geo or v610.geocode(city,hotel_country)
             st.session_state.hotel_geo65=v65.nearby(geo['latitude'],geo['longitude'],hotel=True) if geo else []
             st.session_state.hotel_geo_error65='' if geo else 'Ville et pays non identifiés.'
         except Exception:
@@ -874,7 +892,7 @@ if section == '🏨 Hôtels':
                     st.link_button('Localiser',h['url'])
         elif st.session_state.get('hotel_geo_error65'): st.caption(st.session_state.hotel_geo_error65)
     if city.strip() and nights>0:
-        with st.expander('Accès de secours'): st.link_button('Booking.com',v62.booking_link(city+', '+hotel_country,start,end,adults,rooms))
+        with st.expander('Accès de secours'): st.link_button('Booking.com',v62.booking_link(', '.join(filter(None,[city,hotel_country])),start,end,adults,rooms))
 
 if section == '💡 Idées':
     travel_banner('🌍 Idées de prochaines destinations','Explorez les villes et préparez vos prochaines découvertes')
@@ -975,7 +993,7 @@ if section == '💡 Idées':
                         st.markdown(f"- [{place['name']}]({place['url']}) · {place['distance']:.1f} km du centre")
                     if enriched['places']: st.caption('© contributeurs OpenStreetMap · rayon 8 km')
                     if len(seen)<4: st.caption('Données touristiques partielles.')
-                for label, target in [('🚆 Transports','🚆 Transports'),('🏨 Hôtels','🏨 Hôtels')]:
+                for label, target in [('🚆 Transports','🚉 Mobilité & gares'),('🏨 Hôtels','🏨 Hôtels')]:
                     st.button(label,key=target+country+cityname,on_click=lambda t=target,c=cityname: st.session_state.update(tp_nav_selected=t, tp_destination=c, tp_transport_dest=c, tp_hotel_dest=c))
                 if st.button('♡ Ajouter à mes envies', key='idea_' + country + '_' + cityname):
                     item = {
@@ -1517,18 +1535,19 @@ def _obtenir_donnees_ville_v65(pays, ville, places_cache):
                 "categorie": categorie,
             })
     if not lieux_convertis:
-        lieux_convertis.append({
-            "nom": f"Découverte de {ville}",
-            "adresse": f"Centre-ville, {ville}, {pays}",
-            "coords": None,
-            "duree_visite_min": 60,
-            "categorie": "Destination",
-        })
+        for p in cached_idea_photo(ville,pays)['places']:
+            lieux_convertis.append(dict(nom=p['name'],adresse=f"{p['name']}, {ville}, {pays}",coords=(p['lat'],p['lon']),duree_visite_min=30,categorie=p.get('kind') or 'Visite'))
     gare_info = {
         "nom": f"Gare centrale de {ville}",
         "adresse": f"Gare centrale, {ville}, {pays}",
-        "coords": lieux_convertis[0]["coords"] if lieux_convertis and lieux_convertis[0].get("coords") else None,
+        "coords": None,
     }
+    if pays=='France':
+        try:
+            matches=[r for r in public_catalogue66('gares-de-voyageurs') if v610.canonical(r.get('nom',''))==v610.canonical(ville)]
+            if len(matches)==1:
+                r=matches[0]; p=r['position_geographique']; gare_info=dict(nom=r['nom'],adresse=f"{r['nom']}, {ville}, {pays}",coords=(float(p['lat']),float(p['lon'])))
+        except Exception: pass
     return {"gare": gare_info, "lieux": lieux_convertis}, False
 
 def calculer_programme_v65(gare, lieux_bruts, temps_dispo_heures, max_lieux=8):
@@ -1641,9 +1660,9 @@ if section == "🏛️ Visites":
     m1.metric("Lieux inclus", f"{len(programme['etapes'])} / 8 max")
     m2.metric(
         "Durée totale A/R",
-        f"{programme['duree_totale_min'] // 60}h {programme['duree_totale_min'] % 60:02d}min",
+        f"{programme['duree_totale_min'] // 60}h {programme['duree_totale_min'] % 60:02d}min" if programme["gare_localisee"] else "Non calculée",
     )
-    m3.metric("Marche totale A/R", f"{programme['duree_marche_totale_min']} min")
+    m3.metric("Marche totale A/R", f"{programme['duree_marche_totale_min']} min" if programme["gare_localisee"] else "Non calculée")
     m4.metric("Temps de visite", f"{programme['duree_visites_totale_min']} min")
 
     st.link_button(
