@@ -3,6 +3,7 @@ import re, io, zipfile
 from datetime import datetime,timedelta
 from travel_v66 import Feed,seconds,uic
 from travel_v62 import key
+from travel_v69 import train_number
 
 def candidates(rows,q):
     k=key(q)
@@ -49,5 +50,5 @@ def board(feed,station,day,hour,mode):
         head=last[1] if dep else first[1]
         label=route.get('route_long_name') or route.get('route_short_name') or 'Train'
         kind=next((x for x in ('OUIGO','TGV INOUI','TGV','INTERCITÉS','TER','EUROSTAR') if x in label.upper()),'Train')
-        out.append(dict(time=t,head=head or 'Non renseigné',number=trip.get('trip_short_name') or '',label=route.get('route_long_name') or route.get('route_short_name') or 'Train',line=route.get('route_short_name',''),kind=kind,calls=[v for _,v in sorted(calls[tid].items())]))
+        out.append(dict(time=t,head=('Vintimille' if head.upper()=='VENTIMIGLIA' else head.title() if head.isupper() else head) or 'Non renseigné',number=train_number(trip),current_index=sorted(calls[tid]).index(seq),label=route.get('route_long_name') or route.get('route_short_name') or 'Train',line=route.get('route_short_name',''),kind=kind,calls=[v for _,v in sorted(calls[tid].items())]))
     return sorted(out,key=lambda r:r['time'])[:80]

@@ -21,10 +21,11 @@ import travel_v65 as v65
 import travel_v66 as v66
 import travel_v67 as v67
 import travel_v68 as v68
+import travel_v69 as v69
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.7', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.9', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -492,6 +493,10 @@ function drawCalendar(){{
 }}drawCalendar();
 function tick(){{let d=new Date();let md=new Intl.DateTimeFormat('fr-FR',{{timeZone:'Europe/Paris',month:'2-digit',day:'2-digit'}}).format(d).split('/');let saint=saints[md[1]+'-'+md[0]];document.getElementById('saint').textContent=saint?'🌼 Saint du jour : '+saint:'🌼 Saint du jour : à consulter';document.getElementById('clock').textContent=new Intl.DateTimeFormat('fr-FR',{{timeZone:'Europe/Paris',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}}).format(d);document.getElementById('today').textContent=new Intl.DateTimeFormat('fr-FR',{{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long',year:'numeric'}}).format(d)}}tick();setInterval(tick,1000);</script></html>"""
 if section == '📊 Tableau de bord':
+    travel_title = 'Le monde vous attend'
+    st.markdown('<div class="tp63-banner"><h2>'+travel_title+'</h2><p>Vos souvenirs et vos prochaines aventures</p></div>',unsafe_allow_html=True)
+    for col,(label,value) in zip(st.columns(4), [('Voyages',len(all_trips)),('Effectués',count_past),('À venir',count_future),('Envies',count_wish)]):
+        col.metric(label,value)
     with st.container(key='tp_header_desktop'):
         components.html(header_html,height=185,scrolling=False)
     with st.container(key='tp_header_mobile'):
@@ -552,7 +557,7 @@ if section == '📊 Tableau de bord':
             st.markdown('<div class="tp-panel">'+rows+'</div>',unsafe_allow_html=True)
 
 if section == '🗺️ Carte & voyages':
-    tab_map,tab_list,tab_add=st.tabs(['🗺️ Carte','📋 Mes destinations','➕ Ajouter / modifier'])
+    tab_map,tab_add=st.tabs(['🗺️ Carte','➕ Ajouter / modifier'])
     with tab_map:
         filt=st.selectbox('Afficher',['Tous','Effectués','À venir'])
         subset=[x for x in st.session_state.trips if filt=='Tous' or original_status(x)==('past' if filt=='Effectués' else 'scheduled')]
@@ -570,11 +575,6 @@ if section == '🗺️ Carte & voyages':
             with st.expander(f'{len(missing)} intitulés sans ville reconnue'):
                 st.write(', '.join(missing))
                 st.caption('Les intitulés d’événements ne sont pas interprétés comme des villes. Tu peux préciser une ville ou des coordonnées dans Ajouter / modifier.')
-    with tab_list:
-        query=st.text_input('Rechercher une destination')
-        subset=[x for x in st.session_state.trips if norm(query) in norm(x.get('name',''))]
-        df=pd.DataFrame([{'Destination':x.get('name',''),'Pays':country_for(x.get('name',''),x.get('country','')),'Statut':{'past':'Effectué','scheduled':'Programmé','wish':'Envie'}[original_status(x)],'Début':x.get('start',''),'Fin':x.get('end',''),'Notes':x.get('notes','')} for x in subset])
-        st.dataframe(df,use_container_width=True,hide_index=True)
     with tab_add:
         trips=st.session_state.trips
         options=['➕ Nouveau voyage']+[f"{i+1}. {x.get('name','Sans nom')}" for i,x in enumerate(trips)]
@@ -772,10 +772,10 @@ if section == '🚉 Mobilité & gares':
         if saved and saved[0]==signature:
             st.markdown(f'<div class="tp67-board-title">{safe(mode)} · {day:%d/%m/%Y}</div>',unsafe_allow_html=True)
             for r in saved[1]:
-                st.markdown(f'<div class="tp67-train"><div class="tp67-time">{r["time"]:%H:%M}</div><div class="tp67-dest"><strong>{safe(r["head"])}</strong><small>{safe(r.get("kind","Train"))} · n° {safe(r["number"] or "Non renseigné")}</small></div><div class="tp67-platform">Voie<br>—</div></div>',unsafe_allow_html=True)
+                st.markdown(f'<div class="tp67-train"><div class="tp67-time">{r["time"]:%H:%M}</div><div class="tp67-dest"><strong>{safe(r["head"])}</strong><small>{safe(r.get("kind","Train"))} · n° {safe(r["number"] or "Non renseigné")}</small></div></div>',unsafe_allow_html=True)
                 with st.expander('Détail du trajet · '+str(r['number'])):
-                    for name,arr,dep in r.get('calls',[]):
-                        st.write(f'{name} · {arr[:5]} / {dep[:5]}')
+                    st.caption('Arrivée / Départ · Gare desservie')
+                    st.markdown(v69.timeline(r.get('calls',[]),r.get('current_index',-1)),unsafe_allow_html=True)
             if not saved[1]: st.info('Aucune circulation trouvée dans le flux pour cette sélection.')
             st.caption('Horaires théoriques SNCF · Temps réel non raccordé · Voies non renseignées')
         try:
@@ -798,22 +798,27 @@ if section == '🏨 Hôtels':
     start=a.date_input('Arrivée',value=date.today(),min_value=date.today())
     end=b.date_input('Départ',value=start+timedelta(days=1),min_value=start+timedelta(days=1))
     adults=a.number_input('Adultes',1,20,1); rooms=b.number_input('Chambres',1,10,1)
-    budget=a.number_input('Budget par chambre et par nuit (€)',0,10000,100)
-    transport=b.number_input('Budget transport total (€)',0,100000,0)
-    extras=a.number_input('Restauration et activités (€)',0,100000,0)
     nights=(end-start).days
-    st.metric('Budget estimatif du séjour',f'{nights*rooms*budget+transport+extras} €')
+    with st.expander('Budget prévisionnel'):
+        budget=st.number_input('Budget par chambre et par nuit (€)',0,10000,100)
+        transport=st.number_input('Budget transport total (€)',0,100000,0)
+        extras=st.number_input('Restauration et activités (€)',0,100000,0)
+        st.metric('Budget estimatif du séjour',f'{nights*rooms*budget+transport+extras} €')
     token=st.secrets.get('BOOKING_API_KEY','')
     affiliate=st.secrets.get('BOOKING_AFFILIATE_ID','')
     if token and affiliate:
-        booking_city=st.number_input('Identifiant ville Booking.com',value=0,step=1)
+        booking_city=city.strip()+' / '+hotel_country.strip()
         sandbox=bool(st.secrets.get('BOOKING_SANDBOX',False))
         if sandbox: st.warning('Booking.com : environnement de test, offres non commerciales.')
         sig=(booking_city,str(start),str(end),adults,rooms,sandbox)
         if st.button('Rechercher sur Booking.com',type='primary'):
             st.session_state.pop('booking68',None)
             try:
-                base=v68.criteria(booking_city,start,end,adults,rooms)
+                geo=v69.geocode(city,hotel_country)
+                if not geo: raise ValueError("Destination non identifiée")
+                base=v68.criteria(0,start,end,adults,rooms)
+                base.pop("city")
+                base=v69.booking_coordinates(base,geo)
                 result=v68.booking('accommodations/search',base,token,affiliate,sandbox)
                 st.session_state.booking68=(sig,base,result.get('data',[]))
             except Exception as e: st.warning(str(e) if isinstance(e,ValueError) else 'Connexion Booking.com indisponible.')
@@ -841,7 +846,7 @@ if section == '🏨 Hôtels':
         if endpoint: jobs['Partenaire hébergement']=lambda: v63.partner(endpoint,st.secrets.get('HOTEL_API_TOKEN',''),dict(city=city,checkin=str(start),checkout=str(end),adults=adults,rooms=rooms))
         with st.spinner('Recherche…'): rows,status=v63.aggregate(jobs)
         try:
-            geo=v65.location(city,hotel_country)
+            geo=v69.geocode(city,hotel_country)
             st.session_state.hotel_geo65=v65.nearby(geo['latitude'],geo['longitude'],hotel=True) if geo else []
             st.session_state.hotel_geo_error65='' if geo else 'Ville et pays non identifiés.'
         except Exception:
@@ -869,7 +874,7 @@ if section == '🏨 Hôtels':
                     st.link_button('Localiser',h['url'])
         elif st.session_state.get('hotel_geo_error65'): st.caption(st.session_state.hotel_geo_error65)
     if city.strip() and nights>0:
-        with st.expander('Accès de secours'): st.link_button('Booking.com',v62.booking_link(city,start,end,adults,rooms))
+        with st.expander('Accès de secours'): st.link_button('Booking.com',v62.booking_link(city+', '+hotel_country,start,end,adults,rooms))
 
 if section == '💡 Idées':
     travel_banner('🌍 Idées de prochaines destinations','Explorez les villes et préparez vos prochaines découvertes')
@@ -1647,6 +1652,16 @@ if section == "🏛️ Visites":
         use_container_width=True,
     )
 
+    points=[(gare['nom'],gare.get('coords'))]+[(e['nom'],e.get('coords')) for e in programme['etapes']]
+    if all(c and len(c)==2 for _,c in points) and len(points)>1:
+        m=folium.Map(location=points[0][1],zoom_start=13,control_scale=True)
+        for i,(name,c) in enumerate(points):
+            folium.Marker(c,tooltip=html.escape(f'{i} · {name}')).add_to(m)
+        line=[c for _,c in points]+[points[0][1]]
+        folium.PolyLine(line,color='#246a70',dash_array='6 8').add_to(m)
+        m.fit_bounds(line)
+        components.html(m.get_root().render(),height=400)
+        st.caption('Tracé indicatif à vol d’oiseau, pas un itinéraire piéton calculé.')
     st.divider()
 
     if not programme["etapes"]:
@@ -1676,6 +1691,7 @@ if section == "🏛️ Visites":
                 with c_action:
                     st.write("")
                     st.link_button("📍 Google Maps", etape["url_maps"], use_container_width=True)
+                    if etape.get("coords"): st.link_button("Street View",v69.street_view(etape["coords"]),use_container_width=True)
 
         if programme["gare_localisee"]:
             st.caption(
@@ -1775,4 +1791,8 @@ st.markdown("""<style>
 .tp67-train{display:flex;align-items:center;gap:18px;background:#fff;color:#12364d;border:1px solid #dce5eb;border-radius:13px;padding:17px 20px;margin:8px 0;box-shadow:0 3px 12px #12364d0a}
 .tp67-time{font-size:1.5rem;font-weight:750;min-width:72px}.tp67-dest{flex:1;min-width:0}.tp67-dest small{display:block;color:#526979;margin-top:5px}.tp67-platform{text-align:center;color:#526979;font-size:.85rem}
 @media(max-width:600px){.tp67-train{gap:10px;padding:12px}.tp67-time{font-size:1.2rem;min-width:54px}}
+</style>""",unsafe_allow_html=True)
+
+st.markdown("""<style>
+.tp69-stop{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:8px 12px;border-left:3px solid #398e98;margin-left:8px;color:#23434a}.tp69-stop.current{background:#d9eeeb;border-radius:6px}.tp69-stop span{font-variant-numeric:tabular-nums;font-size:.85rem}.tp67-train{padding:10px!important;min-height:0!important}.tp-bar{background:linear-gradient(#398e98,#093d50)!important}.tp-panel{border-radius:18px!important}.stApp{background:#f1f4f5!important}
 </style>""",unsafe_allow_html=True)

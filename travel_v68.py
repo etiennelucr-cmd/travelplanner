@@ -14,4 +14,4 @@ def criteria(city,start,end,adults,rooms):
 
 def availability_payload(base,ids):
     if not 1<=len(ids)<=50: raise ValueError('1 à 50 établissements requis')
-    return {**{k:v for k,v in base.items() if k!='city'},'accommodations':ids,'extras':['extra_charges']}
+    return {**{k:v for k,v in base.items() if k not in ('city','coordinates')},'accommodations':ids,'extras':['extra_charges']}

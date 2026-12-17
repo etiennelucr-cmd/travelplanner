@@ -1,0 +1,53 @@
+TRAVELPLANNER — CORRECTIF CUMULATIF V6.3
+17 décembre 2026
+Base : patch V6.2 fourni, moteur Streamlit/Supabase. Numéro de livraison, pas de rétrogradation du moteur.
+
+1. Objectif
+Afficher les résultats dans TravelPlanner, avec réservation externe uniquement après sélection. Design carnet de voyage : vert océan, sable, cartes panoramiques, bandeaux et navigation harmonisés. Préserver les données, authentification, météo, carte, visites et voyages.
+
+2. Livré
+- Formulaire transports, aller et retour facultatif, résultats en cartes, tri prix/durée/départ, horodatage, état des sources, prix inconnu si absent.
+- Connecteur SNCF horaires Navitia à configurer : SNCF_API_KEY. Résolution de gare par premier résultat, à vérifier ; pas d'inventaire commercial, pas de tarif ni de disponibilité. Couverture et horizon selon API.
+- Connecteur générique agrégateur HTTPS : TRANSPORT_API_URL et TRANSPORT_API_TOKEN (facultatif). Ce n'est pas une API officielle de Trainline, OUIGO, FlixBus ou BlaBlaCar. Un serveur partenaire autorisé doit être fourni séparément.
+- Hôtels : cartes, prix et base tarifaire si fournis, photos, disponibilité, budget personnel. HOTEL_API_URL et HOTEL_API_TOKEN : même contrat générique ; pas de connexion Booking directe livrée.
+- Liens externes conservés dans un volet de secours, jamais assimilés à des offres.
+- Alias : 65 groupes supplémentaires, rapprochement textuel ; pas de couverture exhaustive ni d'identifiants géographiques.
+- Idées : bandeau, photos panoramiques, conservation du catalogue et des lieux V6.2. Pexels facultatif, Getty sous licence. Pas de nouvelle ingestion climatique ni de couverture 4–8 lieux exhaustive.
+
+3. Contrat des connecteurs génériques
+GET HTTPS, paramètres transports origin,destination,date,time,adults,mode ; hôtels city,checkin,checkout,adults,rooms. Réponse JSON objet offers (tableau). Transport : provider,mode,departure,arrival,duration (minutes),price (nombre ou null),currency EUR si prix, availability,detail,url. Hôtel : provider,name,price,currency EUR si prix,price_basis,availability,photo,url. Le serveur doit filtrer les critères et retourner uniquement des offres réelles. Aucun serveur partenaire fourni. Les prix non EUR sont rejetés, pas convertis. Déduplication simple, pas de rapprochement inter-vendeurs garanti.
+
+4. Installation
+Sauvegarder le dépôt. Remplacer app.py, travel_v62.py, ajouter travel_v63.py. Conserver data/, secrets, voyages et configuration. Redéployer Streamlit. Ajouter les secrets uniquement dans Streamlit, jamais dans Git. Sans clé/serveur partenaire, aucune offre commerciale ne sera affichée. Les accès externes restent disponibles en secours.
+
+5. Validation
+Compilation Python des trois modules PASS. Huit assertions locales sur alias, agrégation, erreurs, prix et déduplication PASS. Aucun test réseau réel, rendu Streamlit, Supabase ou réservation effectué. Le correctif est partiel : le moteur d'affichage est livré mais les accès commerciaux ne sont pas acquis. Les interfaces HTML/PowerShell historiques ne sont pas modifiées.
+
+6. Restant
+Connecteurs commerciaux autorisés pour les cinq plateformes et Booking, tests réels, photos autorisées et lieux pour toutes les villes, ingestion des trois sources d'inspiration, identifiants géographiques, partage des dates, filtres avancés et surveillance tarifaire. Ne pas inventer de données. Le cahier V6.2 est conservé dans le ZIP pour historique.
+
+V6.4 — 17/12/2026 — livraison cumulative
+Base V6.3 conservée. Remplacer app.py, travel_v62.py, travel_v63.py et ajouter travel_v64.py. Ne pas modifier Supabase ni les données. Nouvelle rubrique Mobilité & gares : choix explicite des arrêts, itinéraires, départs, trafic IDFM. Secrets SNCF_API_KEY et IDFM_API_KEY à configurer dans Streamlit, jamais sur GitHub. Documentation : https://numerique.sncf.com/faq/api/ ; https://prim.iledefrance-mobilites.fr/fr/apis/idfm-navitia-general-v2 . SNCF annonce un horizon J+23 : pas de garantie pour les voyages lointains. MonRER, Bonjour RATP et Gares & Connexions : liens documentaires uniquement. Horaires d'ouverture des gares, favoris et fusion automatique des réseaux : non réalisés.
+Idées : enrichissement à la demande via recherche Wikipedia et sélection manuelle de la localisation, puis attractions OpenStreetMap dans un rayon de 8 km. Pas de garantie de 4 à 8 lieux ni de classement qualitatif ; les suggestions supplémentaires sont séparées du catalogue existant. Génération Voyage et Tripadvisor : liens uniquement, pas de récupération automatique des avis. Pexels et Getty : restrictions V6.3 inchangées. Prix et places des transporteurs, Booking, climat automatique et dédoublonnage exhaustif restent ouverts. Aucun résultat commercial inventé.
+Validation : compilation Python et quatre tests unitaires avec réponses simulées ; pas de test réseau authentifié ni de rendu Streamlit. Sources et clés à valider en exploitation. Test : python test_v64.py. Retour arrière : réinstaller le ZIP V6.3.
+
+V6.5 — 17/12/2026 — correctif cumulatif (demande 6.35 interprétée comme 6.5).
+Suppression des deux blocs documentaires et des boutons manuels photos/visites.
+Enrichissement automatique Pexels si clé, Wikipédia/Wikimedia et OpenStreetMap via géocodage Open-Meteo ville+pays. Cache Streamlit 24h. Maximum neuf suggestions par tirage pour limiter les appels; couverture et licences individuelles à vérifier. Les sources éditoriales restent des références, pas des connecteurs actifs. Annuaire hôtel OSM distinct des offres, pays à saisir. Aucun tarif inventé. Horaires SNCF et accès commerciaux restent conditionnés aux clés et contrats. Aucun changement de schéma Supabase. Présentation commerciale complète, calendrier des prix, autocomplétion et diagnostics détaillés reportés. Tests hors ligne uniquement; réseau et rendu Streamlit non validés.
+
+V6.6 — 17/12/2026 — livraison partielle ferroviaire
+Base cumulative V6.5. Aucun changement de schéma Supabase.
+Sources fournies par Direction : gares-de-voyageurs (2792), horaires-des-gares1 (6517), catalogue horaires-sncf (6 liens). Export JSON et GTFS public intégrés. Recherche directe, calendrier et exceptions, horaires après minuit, tableaux départs/arrivées théoriques, rapprochement UIC. Cache mémoire 24h. CSS largeur photo renforcée.
+Tests locaux : compilation et 6 tests unitaires (dont GTFS synthétique et UIC). Aucun test réseau ni Streamlit réel. Couverture internationale inconnue. Pas de correspondances GTFS, GTFS-RT/SIRI non raccordés, pas de sauvegarde persistante du dernier flux, pas de tarifs ni disponibilité. Les améliorations géographiques, catalogue touristique exhaustif, photos de secours, diagnostic complet et hôtels restent à réaliser. Conserver les secrets et données. Installer app.py et modules travel_v62 à travel_v66. 
+
+=== V6.7 — 17/12/2026 — Mobilité & gares ===
+Base cumulative V6.6. Suppression du choix réseau et de la branche IDFM dans cette page, UIC masqué, recherche filtrée sans accents, sélection de gare, date et heure côte à côte, cartes de départs/arrivées inspirées de SNCF Connect. Horaires d'ouverture chargés automatiquement et affichés dans un volet. Destination GTFS : stop_headsign, trip_headsign ou dernier arrêt ; provenance : premier arrêt. Déduplication exacte par trajet, jour, séquence et heure ; exclusion des départs au terminus et arrivées à l'origine. Pas de modification Supabase. Tests locaux : compilation et 8 tests unitaires (dont données GTFS synthétiques). Rendu Streamlit et flux réels non testés ici. Temps réel, voies, tarifs, correspondances, couverture internationale, photos de gares et refonte générale des autres pages restent à valider ou développer. IDFM retiré de l'interface mobilité ; module historique conservé pour compatibilité. Navigation latérale conservée pour éviter une régression non testée.
+Installation : remplacer app.py et ajouter travel_v67.py ; conserver les modules V6.2 à V6.6 et secrets existants. ZIP cumulatif fourni.
+
+V6.8 — Livraison partielle
+Destination/provenance par dernier/premier arrêt GTFS, détail des arrêts, catégorie uniquement si explicitement présente dans le libellé. Connecteur Booking 3.3 POST Search et Availability, authentification Bearer et X-Affiliate-Id, secrets BOOKING_API_KEY, BOOKING_AFFILIATE_ID, BOOKING_SANDBOX facultatif (booléen). Identifiant ville Booking manuel provisoire. Affichage minimal des offres, schéma réponse à confirmer en test authentifié. Aucun tarif inventé. Annuaire OSM et connecteur historique conservés. Aucun changement Supabase. Details, photos hôtels, filtres avancés, budget lié aux offres, GTFS-RT, refonte générale et enrichissement touristique reportés. Tests hors ligne uniquement. Installer app.py, travel_v67.py et travel_v68.py, conserver autres modules et données.
+
+=== V6.9 — Travel Experience Edition — livraison partielle ===
+Base : ZIP V6.8. Suppression du seul onglet Mes destinations, conservation carte, édition et données. Titre V6.9. Tableau de bord : bandeau et KPI supplémentaires, couleurs harmonisées, anciens calendrier et graphiques conservés. Gares : numéro numérique trip_short_name ou trip_headsign, terminus harmonisé, voie inconnue masquée, frise des arrêts et gare sélectionnée surlignée. Hôtels : budget repliable, géocodage de secours Nominatim, recherche Booking par coordonnées (contrat API à valider), lien prérempli ville/pays. Visites : carte Folium avec segments indicatifs à vol d’oiseau et liens Street View, pas de routage piéton réel. Aucun changement de schéma ni écriture Supabase ajoutée.
+Tests : compilation Python et 12 tests unitaires hors ligne. Pas de test Streamlit, réseau, API authentifiée ou déploiement. Restent à réaliser : refonte complète responsive, photos tableau de bord/visites, formulaires transports OUIGO, GTFS-RT, catégories ferroviaires fiables, détails Booking et filtres, annuaire hôtel résilient, vrai routage piéton, édition du parcours et horaires/tarifs des visites. Les estimations de marche restent celles du moteur historique. Ne pas considérer les maquettes comme livrées.
+Installation : remplacer app.py, travel_v67.py, travel_v68.py et ajouter travel_v69.py ; conserver data/, secrets, dépendances et modules précédents. ZIP cumulatif de correctif, pas dépôt complet.
