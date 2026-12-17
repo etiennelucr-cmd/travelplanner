@@ -14,6 +14,7 @@ import math
 import urllib.parse
 import random
 import streamlit as st
+import travel_v62 as v62
 
 ROOT = Path(__file__).parent
 st.set_page_config(page_title='Travel Planner V6.5', page_icon='🧭', layout='wide')
@@ -348,7 +349,7 @@ def htmlsafe(value):
 
 with st.sidebar:
     st.markdown('## ✈️ Travel Planner')
-    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées']
+    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées','🚆 Transports','🏨 Hôtels']
     if st.session_state.get('tp_nav_selected') not in nav_items:
         st.session_state['tp_nav_selected']=nav_items[0]
     with st.container(key='tp_nav_buttons'):
@@ -544,7 +545,7 @@ if section == '📊 Tableau de bord':
             st.markdown('<div class="tp-panel">'+rows+'</div>',unsafe_allow_html=True)
 
 if section == '🗺️ Carte & voyages':
-    tab_map,tab_list,tab_add,tab_import,tab_places=st.tabs(['🗺️ Carte','📋 Mes destinations','➕ Ajouter / modifier','📥 Import TXT','🏛️ Lieux à découvrir'])
+    tab_map,tab_list,tab_add=st.tabs(['🗺️ Carte','📋 Mes destinations','➕ Ajouter / modifier'])
     with tab_map:
         filt=st.selectbox('Afficher',['Tous','Effectués','À venir'])
         subset=[x for x in st.session_state.trips if filt=='Tous' or original_status(x)==('past' if filt=='Effectués' else 'scheduled')]
@@ -596,38 +597,6 @@ if section == '🗺️ Carte & voyages':
         if selected and st.button('🗑️ Supprimer cette fiche'):
             delete_trip(trips[selected-1]['id'])
             trips.pop(selected-1);st.rerun()
-    with tab_import:
-        st.write('Importer une liste simple : `Ville | Date | Statut` (une destination par ligne). Les formats Google Keep complexes peuvent nécessiter une vérification manuelle.')
-        txt=st.file_uploader('Fichier TXT',type=['txt'],key='txt')
-        if txt:
-            raw=txt.getvalue().decode('utf-8-sig',errors='replace')
-            incoming=[];existing={(norm(x.get('name','')),x.get('start','')) for x in st.session_state.trips}
-            for line in raw.splitlines():
-                line=line.strip(' \t-•')
-                if not line:continue
-                parts=[p.strip() for p in line.split('|')]
-                name=parts[0];date=parts[1] if len(parts)>1 else ''
-                if not name:continue
-                if (norm(name),date) in existing:continue
-                status=parts[2].lower() if len(parts)>2 else ''
-                kind='past' if any(w in status for w in ['fait','effectu','pass','✅','visité']) else ('wish' if not date else 'future')
-                incoming.append(dict(id=str(uuid.uuid4()),name=name,country='',kind=kind,start=date,end='',notes='',lat=None,lon=None))
-                existing.add((norm(name),date))
-            st.write(f'{len(incoming)} nouvelles lignes détectées')
-            st.dataframe(pd.DataFrame(incoming)[['name','start','kind']] if incoming else pd.DataFrame(),hide_index=True)
-            if incoming and st.button('Confirmer l’import'):
-                upsert_trips(incoming)
-                st.session_state.trips.extend(incoming);st.rerun()
-    with tab_places:
-        places=read_json(ROOT/'data'/'places-local.json',{})
-        keys=sorted(places)
-        if keys:
-            city=st.selectbox('Ville avec des lieux pré-enregistrés',keys)
-            entries=places[city]
-            st.dataframe(pd.DataFrame([{'Lieu':e.get('tags',{}).get('name','Sans nom'),'Type':e.get('tags',{}).get('tourism',''),'Latitude':e.get('lat'),'Longitude':e.get('lon')} for e in entries]),hide_index=True,use_container_width=True)
-        else:st.info('Aucun catalogue local disponible.')
-
-
 if section == '🌦️ Météo':
     st.subheader('🌦️ Météo des destinations · 14 jours')
     wc1,wc2=st.columns([4,1])
@@ -669,16 +638,19 @@ DESTINATION_ALIASES={
     'cesky krumlov':'cesky krumlov',
 }
 
+DESTINATION_ALIASES.update(v62.ALIASES)
+
 def destination_alias(value):
     key=destination_key(value)
     return DESTINATION_ALIASES.get(key,key)
 
-def destination_already_saved(city, trips):
+def destination_already_saved(city, trips, country=None):
     """Exclut les villes enregistrées, y compris dans les trajets multi-villes."""
     target=destination_alias(city)
     if not target: return False
     for trip in trips:
         name=str(trip.get('name',''))
+        if country and trip.get('country') and norm(trip['country']) != norm(country) and len(split_destinations(name)) == 1: continue
         # Le nom complet couvre les voyages libellés « Ville (pays) ».
         candidates=[name,*split_destinations(name)]
         for candidate in candidates:
@@ -709,10 +681,56 @@ SEASON_BY_COUNTRY = {
     'Slovénie': ['🌸 Printemps', '☀️ Été', '🍂 Automne'], 'Monténégro': ['🌸 Printemps', '☀️ Été', '🍂 Automne'],
     'Roumanie': ['🌸 Printemps', '🍂 Automne'], 'Bulgarie': ['🌸 Printemps', '☀️ Été', '🍂 Automne'],
 }
+@st.cache_data(ttl=86400, show_spinner=False)
+def cached_idea_photo(city, country):
+    return v62.photo(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
+
+if section == '🚆 Transports':
+    st.subheader('🚆 Comparateur de transports')
+    st.caption('Recherche assistée : horaires, prix et places sont à vérifier chez les transporteurs. Aucun tarif simulé.')
+    a,b=st.columns(2)
+    origin=a.text_input('Départ',value='Paris',key='tp_origin')
+    dest=b.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_transport_dest')
+    day=a.date_input('Date de départ',min_value=date.today(),key='tp_depart_day')
+    hour=b.time_input('Heure souhaitée',value=datetime.strptime('10:00','%H:%M').time())
+    adults=a.number_input('Voyageurs',1,9,1)
+    roundtrip=b.checkbox('Aller-retour')
+    if roundtrip: retour=b.date_input('Retour',min_value=day,value=day)
+    mode=st.selectbox('Mode',['Tous','Train','Bus','Covoiturage'])
+    if origin.strip() and dest.strip():
+        summary=f'{origin} → {dest} · {day:%d/%m/%Y} vers {hour:%H:%M} · {adults} voyageur(s)'
+        if roundtrip: summary+=f' · Retour {retour:%d/%m/%Y}'
+        st.code(summary,language=None)
+        for name,url in v62.transport_links(origin,dest,day,hour,adults).items():
+            if mode=='Train' and name not in ['SNCF Connect','OUIGO','Trainline']: continue
+            if mode=='Bus' and name not in ['FlixBus','BlaBlaCar']: continue
+            if mode=='Covoiturage' and name!='BlaBlaCar': continue
+            st.link_button(name+' — consulter les offres',url)
+        st.caption('Les critères sont à reporter sur les sites lorsque le préremplissage n’est pas disponible. BlaBlaCar : vérifier aussi l’heure et le retour.')
+
+if section == '🏨 Hôtels':
+    st.subheader('🏨 Hôtels & Hébergements')
+    city=st.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
+    a,b=st.columns(2)
+    start=a.date_input('Arrivée',value=date.today(),min_value=date.today())
+    end=b.date_input('Départ',value=start+timedelta(days=1),min_value=start+timedelta(days=1))
+    adults=a.number_input('Adultes',1,20,1); rooms=b.number_input('Chambres',1,10,1)
+    budget=a.number_input('Budget par chambre et par nuit (€)',0,10000,100)
+    transport=b.number_input('Budget transport total (€)',0,100000,0)
+    extras=a.number_input('Restauration et activités (€)',0,100000,0)
+    nights=(end-start).days
+    st.metric('Budget estimatif du séjour',f'{nights*rooms*budget+transport+extras} €')
+    st.caption('Estimation personnelle, pas un tarif Booking.com. Les filtres et disponibilités sont à vérifier sur Booking.com.')
+    if city.strip() and nights>0: st.link_button('Rechercher sur Booking.com',v62.booking_link(city,start,end,adults,rooms))
+
 if section == '💡 Idées':
     st.subheader('💡 Idées de prochaines destinations')
     st.caption('Destinations inédites filtrées sans aucun doublon avec tes voyages passés, prévus ou envies, classées par saison idéale.')
     catalog = read_json(ROOT / 'data' / 'europe-cities.json', {})
+    st.caption('Saisons indicatives issues du catalogue local, non des prévisions météo.')
+    with st.expander('Sources d’inspiration et calendrier climatique'):
+        for label, url in v62.SOURCES.items(): st.link_button(label, url)
+    local_ideas = read_json(ROOT/'data'/'places-local.json', {})
     visited_countries = Counter(
         country_for(part, t.get('country', ''))
         for t in all_trips
@@ -723,8 +741,9 @@ if section == '💡 Idées':
         (country, city)
         for country, cities in catalog.items()
         for city in cities
-        if not destination_already_saved(city, all_trips) and country_for(city, country) == country
+        if not destination_already_saved(city, all_trips, country) and country_for(city, country) == country
     ]
+    available = list({(country, destination_alias(city)): (country, city) for country, city in available}.values())
     countries_with_trips = {c for c in visited_countries if c}
 
     col_f1, col_f2, col_f3 = st.columns([2, 2, 1.5])
@@ -778,7 +797,8 @@ if section == '💡 Idées':
         cols = st.columns(3)
         for col, (country, cityname) in zip(cols, suggestions[offset:offset + 3]):
             with col:
-                photo = city_photo(cityname)
+                photo_info = cached_idea_photo(cityname, country)
+                photo = photo_info[0] if photo_info else ''
                 picture = (
                     f'<img src="{safe(photo)}" alt="Vue de {safe(cityname)}" class="tp-city-photo">'
                     if photo else '<div class="tp-city-placeholder">✈️ Découvrir</div>'
@@ -790,6 +810,17 @@ if section == '💡 Idées':
                     f'<p>{safe(country)} · <small>{seasons_str}</small></p></div></div>',
                     unsafe_allow_html=True
                 )
+                if photo_info: st.caption(f'Photo : {photo_info[2]} · [Pexels]({photo_info[1]})')
+                with st.expander('Lieux à visiter'):
+                    recommendations = v62.places(cityname, country, local_ideas)
+                    for place in recommendations:
+                        st.markdown(f'- [{place}](https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(place+" "+cityname+" "+country)})')
+                    if len(recommendations)<4: st.caption('Catalogue incomplet : moins de quatre lieux identifiés.')
+                    st.link_button('Rechercher les attractions', 'https://www.google.com/maps/search/?api=1&query='+urllib.parse.quote('attractions touristiques '+cityname+' '+country))
+                    st.link_button('Photos Pexels', 'https://www.pexels.com/search/'+urllib.parse.quote(cityname+' '+country)+'/')
+                    st.link_button('Photos Getty Images (licence requise)', 'https://www.gettyimages.fr/photos/'+urllib.parse.quote(cityname.replace(' ','-')))
+                for label, target in [('🚆 Transports','🚆 Transports'),('🏨 Hôtels','🏨 Hôtels')]:
+                    st.button(label,key=target+country+cityname,on_click=lambda t=target,c=cityname: st.session_state.update(tp_nav_selected=t, tp_destination=c, tp_transport_dest=c, tp_hotel_dest=c))
                 if st.button('♡ Ajouter à mes envies', key='idea_' + country + '_' + cityname):
                     item = {
                         'id': str(uuid.uuid4()), 'name': cityname, 'country': country,

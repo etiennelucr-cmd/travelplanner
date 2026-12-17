@@ -1,0 +1,24 @@
+TRAVELPLANNER — LIVRAISON CUMULATIVE V6.2
+17 décembre 2026 | Base source VERSION.txt V6.6 (Streamlit/Supabase)
+
+1. Gouvernance et conservation
+Conserver authentification APP_PASSWORD, secrets Supabase, voyages, météo, visites et tableau de bord. Aucun changement de schéma ni migration. Ne pas remplacer les données existantes. La numérotation V6.2 est celle demandée pour le correctif, non un retour du moteur à une version ancienne.
+
+2. Réalisé
+- Carte & voyages : retrait des onglets Import TXT et Lieux à découvrir, conservation des trois autres.
+- Idées : alias multilingues dont Gand/Ghent/Gent, Bruges/Brugge, Ostende/Oostende ; contrôle du pays explicite et dédoublonnage du catalogue. Pas de rapprochement par coordonnées ni identifiant géographique universel.
+- Idées : 36 suggestions, filtres existants, liens vers Globe-Trotting, Partir.com, QuotaTrip. Les saisons restent celles du catalogue local ; aucune ingestion automatique de ces sites.
+- Photos : Pexels via secret facultatif PEXELS_API_KEY, cache 24 h, contrôle simple du texte descriptif, attribution. Sans clé ou résultat acceptable, carte neutre et liens Pexels/Getty Images. Getty : aucune copie sans licence. Les anciennes miniatures Wikipedia (blasons, collages) ne sont plus utilisées dans les idées. La pertinence de chaque photo n'est pas garantie par le filtre textuel.
+- Lieux : liste repliable, jusqu'à 8 lieux issus du catalogue local et d'une sélection initiale (Alba Iulia, Konjic, Soldeu, Gand). Liens Google Maps. Moins de 4 signalé explicitement ; lien de recherche complémentaire. Couverture des 714 villes non achevée.
+- Transports : départ, destination, date, heure, voyageurs, aller-retour, filtre de mode, liens SNCF Connect, OUIGO, Trainline, FlixBus, BlaBlaCar. Recherche assistée ; pas de comparateur d'offres en temps réel. Préremplissage partiel BlaBlaCar non vérifié en ligne ; autres sites à renseigner manuellement.
+- Hôtels : destination, dates, adultes, chambres, lien Booking.com prérempli, budget par nuit et total estimatif avec transport et extras. Pas de résultats d'hôtels ni disponibilités dans l'application.
+- Idées vers Transports/Hôtels : transmission du nom de la ville.
+
+3. Installation
+Sauvegarder le dépôt et exporter les voyages JSON. Dans le dépôt Streamlit existant, remplacer uniquement app.py et ajouter travel_v62.py. Conserver les secrets, data, fichiers JSON et configuration. Redéployer Streamlit. Facultatif : ajouter PEXELS_API_KEY dans les secrets. Ne pas publier de secrets ni de données personnelles. Le ZIP est un patch, pas un dépôt complet.
+
+4. Validation
+Compilation Python des deux fichiers : PASS. Six assertions locales : alias Gand/Ghent, trajet multi-ville, Paris/Parisot, pays différent, liste de huit lieux, URL Booking. PASS. Aucun test de rendu Streamlit, de Supabase réel ou des services externes réalisé. Interface HTML/PowerShell historique non modifiée.
+
+5. Reste à faire
+Accès autorisés aux inventaires des transporteurs et Booking, résultats réels, tri prix/durée, disponibilités, surveillance tarifaire, filtres hôtels avancés, partage des dates entre rubriques, couverture touristique 4–8 lieux par ville, vérification géographique et photographique, ingestion climatique documentée. Ne jamais présenter des prix simulés comme réels. Valider sur le déploiement avant adoption.
