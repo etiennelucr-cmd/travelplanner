@@ -23,10 +23,11 @@ import travel_v67 as v67
 import travel_v68 as v68
 import travel_v69 as v69
 import travel_v610 as v610
+import travel_v611 as v611
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.10', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.11', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -234,16 +235,15 @@ def weather_symbol(code):
     if code in (95,96,99):return '⛈️'
     return '🌤️'
 
-@st.cache_data(ttl=1800,show_spinner=False)
+@st.cache_resource(show_spinner=False)
+def weather_service():
+    return v611.Weather()
+
 def forecast_city(city):
-    from urllib.parse import urlencode
-    geo_url='https://geocoding-api.open-meteo.com/v1/search?'+urlencode({'name':city,'count':1,'language':'fr'})
-    with urlopen(geo_url,timeout=12) as r: geo=json.load(r).get('results',[])
-    if not geo: raise ValueError('Ville introuvable')
-    place=geo[0]
-    url='https://api.open-meteo.com/v1/forecast?'+urlencode({'latitude':place['latitude'],'longitude':place['longitude'],'daily':'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max','current':'temperature_2m,weather_code','timezone':'auto','forecast_days':14})
-    with urlopen(url,timeout=15) as r: data=json.load(r)
-    return place,data
+    places=weather_service().places(city)
+    if not places: raise ValueError('Ville introuvable')
+    place=places[0]
+    return place,weather_service().forecast(place)
 
 def render_calendar(trips,yr,mo):
     today=date.today(); cal=calendar.Calendar(firstweekday=0)
@@ -412,8 +412,9 @@ count_wish=sum(original_status(t)=='wish' for t in all_trips)
 # Horloge en direct dans le navigateur : Europe/Paris, avec secondes et heure d'été/hiver.
 # La météo de Paris est affichée à côté ; une indisponibilité API ne bloque jamais l'app.
 try:
-    paris_weather=forecast_city('Paris')[1].get('current',{})
-    temp=f"{round(paris_weather.get('temperature_2m',0))}°C"
+    paris_data=weather_service().forecast({'latitude':48.857,'longitude':2.351})
+    paris_weather=paris_data.get('current',{})
+    temp=v611.fmt(paris_weather.get('temperature_2m'),'°C')+(' *' if paris_data['_stale'] else '')
     symbol=weather_symbol(paris_weather.get('weather_code'))
 except Exception:
     temp='—';symbol='🌤️'
@@ -548,11 +549,11 @@ if section == '📊 Tableau de bord':
                 dt=date.fromisoformat(t['start'][:10]);days=(dt-date.today()).days
                 badge='Aujourd’hui' if days==0 else f'Dans {days} jours'
                 weather_note=''
-                if 0<=days<=13:
+                if 0<=days<=14:
                     try:
                         place,wx=forecast_city(split_destinations(t.get('name',''))[0])
                         daily=wx.get('daily',{}); idx=daily.get('time',[]).index(dt.isoformat())
-                        weather_note=f' · {weather_symbol(daily["weather_code"][idx])} {round(daily["temperature_2m_max"][idx])}°C (prévision)'
+                        weather_note=f' · {weather_symbol(daily["weather_code"][idx])} {round(daily["temperature_2m_max"][idx])}°C (prévision en cache)' if wx.get('_stale') else f' · {weather_symbol(daily["weather_code"][idx])} {round(daily["temperature_2m_max"][idx])}°C (prévision)'
                     except Exception: weather_note=' · météo indisponible'
                 else: weather_note=' · météo à venir (prévisions non disponibles)'
                 rows+=f'<div class="tp-depart"><span class="tp-flag">{flag_for(t)}</span><div><b>{safe(t.get("name",""))}</b><br><small>{dt.strftime("%d/%m/%Y")}{safe(weather_note)}</small></div><span class="tp-when">{badge}</span></div>'
@@ -607,22 +608,36 @@ if section == '🗺️ Carte & voyages':
             delete_trip(trips[selected-1]['id'])
             trips.pop(selected-1);st.rerun()
 if section == '🌦️ Météo':
-    st.subheader('🌦️ Météo des destinations · 14 jours')
-    wc1,wc2=st.columns([4,1])
-    city=wc1.text_input('Ville',value='Paris',key='weathercity')
-    wc2.write(' ')
-    refresh=wc2.button('Actualiser',key='refresh_weather')
-    if refresh:forecast_city.clear()
+    st.markdown('<div class="tp63-banner"><h2>🌦️ Météo des destinations</h2><p>Préparez votre séjour · 15 jours de prévisions</p></div>',unsafe_allow_html=True)
+    with st.form('weather_search611'):
+        city=st.text_input('Ville',value='Paris',key='weathercity')
+        search=st.form_submit_button('Rechercher / actualiser',type='primary')
+    if search or 'weather_query611' not in st.session_state:st.session_state.weather_query611=city
     try:
-        place,meteo=forecast_city(city)
-        daily=meteo['daily'];cards=''
+        options=weather_service().places(st.session_state.weather_query611)
+        if not options:raise ValueError('Ville introuvable')
+        place=st.selectbox('Destination',options,format_func=lambda p: f"{p['name']} · {p.get('admin1','')} · {p.get('country','')}")
+        meteo=weather_service().forecast(place); daily=meteo['daily']; current=meteo.get('current',{})
+        st.markdown(f'<div style="background:linear-gradient(120deg,#164b60,#478b9a);color:white;padding:26px;border-radius:20px"><h2>{safe(place["name"])} · {safe(place.get("country",""))}</h2><div style="font-size:48px;font-weight:700">{weather_symbol(current.get("weather_code"))} {v611.fmt(current.get("temperature_2m"),"°C")}</div><p>Ressenti {v611.fmt(current.get("apparent_temperature"),"°C")}</p></div>',unsafe_allow_html=True)
+        a,b,c=st.columns(3)
+        a.metric('Vent',v611.fmt(current.get('wind_speed_10m'),' km/h')); b.metric('Humidité',v611.fmt(current.get('relative_humidity_2m'),'%')); c.metric('Pluie aujourd’hui',v611.fmt((daily.get('precipitation_probability_max') or [None])[0],'%'))
+        stamp=datetime.fromtimestamp(meteo['_fetched'],ZoneInfo('Europe/Paris')).strftime('%d/%m %H:%M')
+        st.caption('Open-Meteo · dernière récupération '+stamp+' (heure de Paris) · cache 60 min')
+        if meteo['_stale']:st.warning('Fournisseur temporairement indisponible : dernières données conservées, non actualisées.')
+        cards=''
+        def val(k,i):
+            values=daily.get(k,[]);return values[i] if i<len(values) else None
         for i,ds in enumerate(daily['time']):
-            d=date.fromisoformat(ds)
-            icon=weather_symbol(daily['weather_code'][i]);hi=round(daily['temperature_2m_max'][i]);lo=round(daily['temperature_2m_min'][i]);rain=daily['precipitation_probability_max'][i]
-            cards+=f'<div class="tp-weather-day"><b>{d.strftime("%d/%m")}</b><div class="tp-wicon">{icon}</div><b>{hi}° / {lo}°</b><br><small>💧 {rain if rain is not None else "—"}%</small></div>'
-        st.caption(f'Prévisions pour {place["name"]} ({place.get("country","")}) · Source : Open-Meteo')
+            d=date.fromisoformat(ds); icon=weather_symbol(val('weather_code',i));hi=v611.fmt(val('temperature_2m_max',i),'°');lo=v611.fmt(val('temperature_2m_min',i),'°');rain=v611.fmt(val('precipitation_probability_max',i),'%')
+            cards+=f'<div class="tp-weather-day"><b>{d.strftime("%d/%m")}</b><div class="tp-wicon">{icon}</div><b>{hi} / {lo}</b><br><small>💧 {rain}</small></div>'
         st.markdown('<div class="tp-weather-grid">'+cards+'</div>',unsafe_allow_html=True)
-    except Exception as exc:st.warning('Météo temporairement indisponible : '+str(exc))
+        st.subheader('Tendance des températures')
+        st.line_chart(pd.DataFrame({'Date':daily['time'],'Maximum':[val('temperature_2m_max',i) for i in range(len(daily['time']))],'Minimum':[val('temperature_2m_min',i) for i in range(len(daily['time']))]}).set_index('Date'))
+        st.caption('Les prévisions à longue échéance sont moins fiables. Au-delà de 15 jours, aucune prévision quotidienne affichée.')
+    except Exception:
+        st.warning('Prévisions momentanément indisponibles. Le délai de réessai est géré automatiquement ; aucune donnée fictive affichée.')
+        st.link_button('Consulter Météocity','https://www.meteocity.com/')
+        st.link_button('Consulter AccuWeather','https://www.accuweather.com/fr/')
 
 def destination_key(value):
     """Clé de comparaison tolérante aux accents et ponctuations."""
@@ -923,7 +938,7 @@ if section == '💡 Idées':
         season_choices = ['🗓️ Toutes les saisons', '❄️ Hiver', '🌸 Printemps', '☀️ Été', '🍂 Automne']
         selected_season = st.selectbox('Saison recommandée', season_choices, key='ideaseason')
     with col_f3:
-        exclude_france = st.checkbox('Masquer la France (déjà 32%)', value=True, key='hide_fr')
+        exclude_france = st.checkbox('Masquer la France', value=True, key='hide_fr')
 
     if selection == choices[1]:
         pool = [(c, city) for c, city in available if c in countries_with_trips]
@@ -971,7 +986,7 @@ if section == '💡 Idées':
                 photo = photo_info[0] if photo_info else ''
                 picture = (
                     f'<img src="{safe(photo)}" alt="Vue de {safe(cityname)}" class="tp-city-photo">'
-                    if photo else '<div class="tp-city-placeholder">✈️ Découvrir</div>'
+                    if photo else '<div class="tp-city-placeholder">Photo indisponible</div>'
                 )
                 seasons_str = ' · '.join(SEASON_BY_COUNTRY.get(country, ['🌸 Printemps', '☀️ Été']))
                 st.markdown(
@@ -1748,7 +1763,7 @@ header[data-testid="stHeader"]{height:2.5rem;background:#f2f6fd}
 .block-container{padding-top:1rem!important}
 [data-testid="stSidebar"] .stRadio label{width:100%!important}
 [data-testid="stSidebar"] div[role="radiogroup"] label{width:100%!important;display:flex}
-.tp-city-photo{display:block;width:100%!important;max-width:none!important;height:150px;object-fit:cover;border-radius:14px 14px 0 0}
+.tp-city-photo{display:block;width:100%!important;max-width:none!important;height:150px;object-fit:cover!important;object-position:center;border-radius:14px 14px 0 0}
 .tp-city-placeholder{height:150px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#dbeafe,#a7d7e9);color:#235480;font-weight:700;border-radius:14px 14px 0 0}
 .tp-idea-photo{overflow:hidden;padding:0!important}
 .tp-idea-content{padding:14px}
