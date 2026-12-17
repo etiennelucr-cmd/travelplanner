@@ -19,10 +19,11 @@ import travel_v63 as v63
 import travel_v64 as v64
 import travel_v65 as v65
 import travel_v66 as v66
+import travel_v67 as v67
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.6', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.7', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -745,77 +746,45 @@ if section == '🚆 Transports':
         for name,url in v62.transport_links(origin,dest,day,hour,adults).items(): st.link_button(name,url)
 
 if section == '🚉 Mobilité & gares':
-    travel_banner('🚉 Mobilité & gares','SNCF · RER · Métro · Bus · Tramway')
-    source=st.radio('Réseau',['SNCF public','SNCF','IDFM'],horizontal=True)
-    if source=='SNCF public':
-        q=st.text_input('Nom de gare', 'Cannes')
-        if st.button('Identifier la gare'):
-            try:
-                st.session_state.gares66=[r for r in public_catalogue66('gares-de-voyageurs') if v62.key(q) in v62.key(r['nom'])][:50]
-            except Exception as e: st.warning('Référentiel indisponible : '+type(e).__name__)
-        candidates=st.session_state.get('gares66',[])
-        if candidates:
-            station=st.selectbox('Gare',candidates,format_func=lambda r:r['nom']+' · '+r['codes_uic'])
-            st.caption('UIC '+station['codes_uic'])
-            if st.button('Horaires d’ouverture'):
-                try:
-                    rows=[r for r in public_catalogue66('horaires-des-gares1') if v66.uic(r['uic']) in [v66.uic(x) for x in re.findall(r'\d{8,10}',station['codes_uic'])]]
-                    st.dataframe(pd.DataFrame(rows)[['jour','horaire_normal','horaire_ferie']] if rows else pd.DataFrame(),use_container_width=True)
-                    if not rows: st.info('Horaires non renseignés.')
-                except Exception as e: st.warning('Horaires indisponibles : '+type(e).__name__)
-            day=st.date_input('Date',min_value=date.today()); hour=st.time_input('À partir de'); board=st.radio('Tableau',['Départs','Arrivées'],horizontal=True)
-            if st.button('Afficher les circulations'):
-                try:
-                    rows=public_feed66().search(station['nom'],'',day,hour,board)
-                    st.caption('Horaires théoriques uniquement · temps réel non raccordé')
-                    for r in rows: st.write(r['time'].strftime('%H:%M')+' · '+r['label']+' · '+r['number']+' · '+r['head'])
-                    if not rows: st.info('Aucune circulation dans le flux pour cette sélection.')
-                except Exception as e: st.warning('GTFS indisponible : '+str(e))
-
-    token=st.secrets.get('SNCF_API_KEY' if source=='SNCF' else 'IDFM_API_KEY','')
-    if source=='SNCF public': pass
-    elif not token:
-        st.info('Configurez la clé API du réseau dans les secrets Streamlit.')
-    else:
+    travel_banner('Horaires en gare','Retrouvez les trains au départ ou à l’arrivée de votre gare.')
+    try:
+        catalogue=public_catalogue66('gares-de-voyageurs')
+    except Exception as e:
+        catalogue=[]; st.warning('Catalogue des gares momentanément indisponible.')
+    q=st.text_input('Rechercher une ville ou une gare',value='Cannes',key='tp67_query')
+    choices=v67.candidates(catalogue,q)[:100] if q.strip() else []
+    if choices:
+        station=st.selectbox('Votre gare',choices,format_func=lambda r:r['nom'],key='tp67_station')
         a,b=st.columns(2)
-        origin=a.text_input('Gare ou ville de départ', 'Évry-Courcouronnes')
-        dest=b.text_input('Gare ou ville d’arrivée','Paris Montparnasse')
-        if st.button('Identifier les arrêts'):
+        day=a.date_input('Date',min_value=date.today(),key='tp67_day')
+        hour=b.time_input('À partir de',key='tp67_hour')
+        mode=st.radio('Circulations',['Départs','Arrivées'],horizontal=True,key='tp67_mode',label_visibility='collapsed')
+        signature=(str(station.get('id',station['nom'])),str(day),str(hour),mode)
+        if st.button('Rechercher les trains',type='primary',use_container_width=True):
             try:
-                st.session_state.mob64=(source,v64.places(source,token,origin),v64.places(source,token,dest))
-            except Exception as e: st.warning('Recherche indisponible : '+type(e).__name__)
-        saved=st.session_state.get('mob64')
-        if saved and saved[0]==source and saved[1]:
-            aa=st.selectbox('Départ identifié',saved[1],format_func=lambda p:p.get('name',p['id']))
-            bb=st.selectbox('Arrivée identifiée',saved[2],format_func=lambda p:p.get('name',p['id'])) if saved[2] else None
-            day=st.date_input('Date du déplacement',min_value=date.today())
-            hour=st.time_input('Heure du déplacement')
-            if st.button('Calculer le trajet',disabled=bb is None):
-                try:
-                    rows=v64.journeys(source,token,aa['id'],bb['id'],day,hour)
-                    if not rows: st.info('Aucun itinéraire retourné.')
-                    for j in rows:
-                        with st.container(border=True):
-                            st.subheader(v64.stamp(j.get('departure_date_time'))+' → '+v64.stamp(j.get('arrival_date_time')))
-                            st.caption(str(j.get('duration',0)//60)+' min · Prix et places non vérifiés')
-                            for leg in j.get('sections',[]):
-                                st.write(leg.get('display_informations',{}).get('label',leg.get('type',''))+' : '+leg.get('from',{}).get('name','')+' → '+leg.get('to',{}).get('name',''))
-                except Exception as e: st.warning('Itinéraire indisponible : '+type(e).__name__)
-            if st.button('Prochains départs',disabled=aa.get('embedded_type')!='stop_area'):
-                try:
-                    rows=v64.departures(source,token,aa['id'])
-                    if not rows: st.info('Aucun départ retourné.')
-                    for d in rows:
-                        st.write(v64.stamp(d.get('stop_date_time',{}).get('departure_date_time'))+' · '+d.get('display_informations',{}).get('direction',''))
-                except Exception as e: st.warning('Départs indisponibles : '+type(e).__name__)
-        if source=='IDFM' and st.button('Informations trafic'):
-            try:
-                rows=v64.traffic(token)
-                if not rows: st.info('Aucune perturbation retournée par cette requête.')
-                for d in rows:
-                    st.write(d.get('severity',{}).get('name','Information'))
-                    for m in d.get('messages',[]): st.text(m.get('text',''))
-            except Exception as e: st.warning('Trafic indisponible : '+type(e).__name__)
+                with st.spinner('Recherche des circulations…'):
+                    st.session_state.tp67_board=(signature,v67.board(public_feed66(),station,day,hour,mode))
+            except Exception as e:
+                st.session_state.pop('tp67_board',None); st.warning('Horaires indisponibles : '+str(e))
+        st.subheader('Gare de '+station['nom'])
+        saved=st.session_state.get('tp67_board')
+        if saved and saved[0]==signature:
+            st.markdown(f'<div class="tp67-board-title">{safe(mode)} · {day:%d/%m/%Y}</div>',unsafe_allow_html=True)
+            for r in saved[1]:
+                st.markdown(f'<div class="tp67-train"><div class="tp67-time">{r["time"]:%H:%M}</div><div class="tp67-dest"><strong>{safe(r["head"])}</strong><small>{safe(r["label"])} · Train {safe(r["number"] or "—")}</small></div><div class="tp67-platform">Voie<br>—</div></div>',unsafe_allow_html=True)
+            if not saved[1]: st.info('Aucune circulation trouvée dans le flux pour cette sélection.')
+            st.caption('Horaires théoriques SNCF · Temps réel non raccordé · Voies non renseignées')
+        try:
+            codes={v66.uic(x) for x in re.findall(r'\d{8,10}',str(station.get('codes_uic','')))}
+            rows=[r for r in public_catalogue66('horaires-des-gares1') if v66.uic(r['uic']) in codes]
+            with st.expander('Horaires d’ouverture de la gare'):
+                if rows:
+                    order=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche']
+                    for r in sorted(rows,key=lambda r:order.index(r['jour']) if r['jour'] in order else 7):
+                        st.write(f"**{r['jour']}** · {r.get('horaire_normal') or 'Non renseigné'} · Férié : {r.get('horaire_ferie') or 'Non renseigné'}")
+                else: st.caption('Horaires non renseignés.')
+        except Exception: st.caption('Horaires d’ouverture momentanément indisponibles.')
+    elif q.strip(): st.info('Aucune gare correspondante dans le catalogue disponible.')
 
 if section == '🏨 Hôtels':
     travel_banner('🏨 Votre prochaine escale','Trouvez un hébergement et préparez votre budget')
@@ -1760,4 +1729,13 @@ h1,h2,h3{color:#234e53} .tp63-banner{padding:30px 26px;border-radius:20px;backgr
 .tp63-banner h2,.tp63-banner p{color:white;margin:0}.tp63-banner p{margin-top:8px}
 .tp-city-photo,.tp-city-placeholder{height:205px!important}.tp-city-placeholder{background:linear-gradient(120deg,#dcebe5,#e8d8ba)!important;color:#28575c!important}
 [data-testid="stMetric"]{border-color:#d6e4dd!important;border-radius:16px!important}.tp-idea{border:1px solid #d6e4dd!important}
+</style>""",unsafe_allow_html=True)
+
+
+
+st.markdown("""<style>
+.tp67-board-title{background:#073c59;color:white;padding:16px 20px;border-radius:12px;font-weight:700;font-size:1.2rem;margin-bottom:12px}
+.tp67-train{display:flex;align-items:center;gap:18px;background:#fff;color:#12364d;border:1px solid #dce5eb;border-radius:13px;padding:17px 20px;margin:8px 0;box-shadow:0 3px 12px #12364d0a}
+.tp67-time{font-size:1.5rem;font-weight:750;min-width:72px}.tp67-dest{flex:1;min-width:0}.tp67-dest small{display:block;color:#526979;margin-top:5px}.tp67-platform{text-align:center;color:#526979;font-size:.85rem}
+@media(max-width:600px){.tp67-train{gap:10px;padding:12px}.tp67-time{font-size:1.2rem;min-width:54px}}
 </style>""",unsafe_allow_html=True)
