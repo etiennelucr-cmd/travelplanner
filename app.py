@@ -24,10 +24,11 @@ import travel_v68 as v68
 import travel_v69 as v69
 import travel_v610 as v610
 import travel_v611 as v611
+import travel_v612 as v612
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.11', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.12', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -226,7 +227,7 @@ def local_markers(trips):
     return out,missing
 
 def weather_symbol(code):
-    if code is None:return '🌤️'
+    if code is None:return '—'
     if code==0:return '☀️'
     if code in (1,2,3):return '⛅'
     if code in (45,48):return '🌫️'
@@ -237,7 +238,7 @@ def weather_symbol(code):
 
 @st.cache_resource(show_spinner=False)
 def weather_service():
-    return v611.Weather()
+    return v612.Weather612()
 
 def forecast_city(city):
     places=weather_service().places(city)
@@ -622,7 +623,7 @@ if section == '🌦️ Météo':
         a,b,c=st.columns(3)
         a.metric('Vent',v611.fmt(current.get('wind_speed_10m'),' km/h')); b.metric('Humidité',v611.fmt(current.get('relative_humidity_2m'),'%')); c.metric('Pluie aujourd’hui',v611.fmt((daily.get('precipitation_probability_max') or [None])[0],'%'))
         stamp=datetime.fromtimestamp(meteo['_fetched'],ZoneInfo('Europe/Paris')).strftime('%d/%m %H:%M')
-        st.caption('Open-Meteo · dernière récupération '+stamp+' (heure de Paris) · cache 60 min')
+        st.caption(meteo.get('_source','Open-Meteo')+' · dernière récupération '+stamp+' (heure de Paris) · cache 60 min')
         if meteo['_stale']:st.warning('Fournisseur temporairement indisponible : dernières données conservées, non actualisées.')
         cards=''
         def val(k,i):
@@ -636,8 +637,7 @@ if section == '🌦️ Météo':
         st.caption('Les prévisions à longue échéance sont moins fiables. Au-delà de 15 jours, aucune prévision quotidienne affichée.')
     except Exception:
         st.warning('Prévisions momentanément indisponibles. Le délai de réessai est géré automatiquement ; aucune donnée fictive affichée.')
-        st.link_button('Consulter Météocity','https://www.meteocity.com/')
-        st.link_button('Consulter AccuWeather','https://www.accuweather.com/fr/')
+
 
 def destination_key(value):
     """Clé de comparaison tolérante aux accents et ponctuations."""
@@ -729,17 +729,19 @@ if section == '🚉 Mobilité & gares':
     mobility_view=st.radio('Service',['Comparateur de transports','Départs & arrivées en gare'],horizontal=True,key='mobility_view610')
 
 if section == '🚉 Mobilité & gares' and mobility_view=='Comparateur de transports':
-    travel_banner('🚆 En route vers votre prochaine aventure','Train · Autocar · Covoiturage — comparez au même endroit')
+    st.title('Voyager en train, bus ou covoiturage')
     with st.form('tp63_transport'):
-        a,b=st.columns(2)
+        a,b,c,d=st.columns([2,2,1.4,1])
         origin=a.text_input('Départ',value='Paris',key='tp_origin')
-        dest=b.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_transport_dest')
-        day=a.date_input('Date de départ',min_value=date.today())
-        hour=b.time_input('Heure souhaitée',value=datetime.strptime('10:00','%H:%M').time())
-        adults=a.number_input('Voyageurs',1,9,1)
-        retour=b.date_input('Retour facultatif',value=None,min_value=day)
-        mode=st.selectbox('Mode',['Tous','Train','Bus','Covoiturage'])
-        submitted=st.form_submit_button('Rechercher les transports',type='primary')
+        dest=b.text_input('Arrivée',value=st.session_state.get('tp_destination',''),key='tp_transport_dest')
+        day=c.date_input('Aller',min_value=date.today())
+        hour=d.time_input('Heure',value=datetime.strptime('10:00','%H:%M').time())
+        a,b,c,d=st.columns([1.5,1,2,1.5])
+        retour=a.date_input('Retour facultatif',value=None,min_value=day)
+        adults=b.number_input('Voyageurs',1,9,1)
+        mode=c.selectbox('Transport',['Tous','Train','Bus','Covoiturage'])
+        d.write('')
+        submitted=d.form_submit_button('Rechercher',type='primary',use_container_width=True)
     if submitted and origin.strip() and dest.strip():
         legs=[(origin,dest,day,'Aller')]+([(dest,origin,retour,'Retour')] if retour else [])
         results=[]
@@ -761,9 +763,7 @@ if section == '🚉 Mobilité & gares' and mobility_view=='Comparateur de transp
             if not rows: st.info('Aucune offre récupérée. Cela ne signifie pas que les trains ou bus sont complets.')
             for x in sorted(rows,key=lambda x: (x['price'] is None,x['price'] or 0) if sort=='Prix' else x['duration'] if sort=='Durée' else str(x['departure'])):
                 with st.container(border=True):
-                    a,b=st.columns([3,1]); a.markdown(f"**{x['provider']} · {x['mode']}**"); b.markdown('**Prix inconnu**' if x['price'] is None else f"**{x['price']:.2f} €**")
-                    st.write(f"{v64.stamp(x['departure'])} → {v64.stamp(x['arrival'])} · {x['duration']//60}h{x['duration']%60:02d}")
-                    st.caption(str(x.get('availability','Non vérifiée'))+' · '+str(x.get('detail','')))
+                    st.markdown(v612.transport_card(x),unsafe_allow_html=True)
                     if str(x.get('url','')).startswith('https://'): st.link_button('Réserver / vérifier',x['url'])
             for name,state in status.items(): st.caption(name+' : '+state)
             if not status: st.info('Horaires et offres non accessibles : aucun accès fournisseur actif.')
@@ -815,9 +815,11 @@ if section == '🚉 Mobilité & gares' and mobility_view=='Départs & arrivées 
     elif q.strip(): st.info('Aucune gare correspondante dans le catalogue disponible.')
 
 if section == '🏨 Hôtels':
-    travel_banner('🏨 Votre prochaine escale','Trouvez un hébergement et préparez votre budget')
-    city=st.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
-    hotel_country=st.text_input("Pays (facultatif, pour distinguer les homonymes)",value="")
+    st.title('Trouvez votre prochain séjour')
+    st.caption('Comparez les hébergements et préparez votre budget')
+    h1,h2,h3,h4,h5=st.columns([2.5,1.3,1.3,0.8,0.8])
+    city=h1.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
+    hotel_country=""
     if city.strip():
         try:
             options=cached_locations610(city,hotel_country)
@@ -827,10 +829,9 @@ if section == '🏨 Hôtels':
             else: selected_geo=None
         except Exception: selected_geo=None
     else: selected_geo=None
-    a,b=st.columns(2)
-    start=a.date_input('Arrivée',value=date.today(),min_value=date.today())
-    end=b.date_input('Départ',value=start+timedelta(days=1),min_value=start+timedelta(days=1))
-    adults=a.number_input('Adultes',1,20,1); rooms=b.number_input('Chambres',1,10,1)
+    start=h2.date_input('Arrivée',value=date.today(),min_value=date.today())
+    end=h3.date_input('Départ',value=start+timedelta(days=1),min_value=start+timedelta(days=1))
+    adults=h4.number_input('Adultes',1,20,1); rooms=h5.number_input('Chambres',1,10,1)
     nights=(end-start).days
     with st.expander('Budget prévisionnel'):
         budget=st.number_input('Budget par chambre et par nuit (€)',0,10000,100)
@@ -888,11 +889,13 @@ if section == '🏨 Hôtels':
     if 'tp63_hotels' in st.session_state:
         rows,status,c,ds,de=st.session_state.tp63_hotels; st.caption(f'{c} · {ds} → {de}')
         if not rows: st.info('Aucun hébergement récupéré ; disponibilité inconnue.')
-        for x in sorted(rows,key=lambda x:(x['price'] is None,x['price'] or 0)):
+        max_price=st.number_input('Prix maximum affiché (€ ; 0 = sans limite)',0,100000,0)
+        for x in sorted((x for x in rows if not max_price or x['price'] is None or x['price']<=max_price),key=lambda x:(x['price'] is None,x['price'] or 0)):
             with st.container(border=True):
                 a,b=st.columns([1,3]);
                 if str(x.get('photo','')).startswith('https://'): a.image(x['photo'])
-                b.markdown('**'+str(x['name'])+'**'); b.write(str(x['provider']))
+                b.subheader(str(x['name'])); b.caption(str(x['provider']))
+                if x.get('rating') is not None: b.write('Note : '+str(x['rating']))
                 b.write('Prix inconnu' if x['price'] is None else f"{x['price']:.2f} € · {x.get('price_basis','Base tarifaire non précisée')}")
                 b.caption(str(x.get('availability','Non vérifiée')))
                 if str(x.get('url','')).startswith('https://'): b.link_button('Réserver / vérifier',x['url'])
@@ -971,9 +974,10 @@ if section == '💡 Idées':
     country_order = list(by_country)
     rng.shuffle(country_order)
     suggestions = []
-    while any(by_country.values()) and len(suggestions) < 9:
+    limit=st.selectbox('Suggestions par page',[9,18,36],index=0)
+    while any(by_country.values()) and len(suggestions) < limit:
         for c in country_order:
-            if by_country[c] and len(suggestions) < 9:
+            if by_country[c] and len(suggestions) < limit:
                 suggestions.append(by_country[c].pop())
 
     st.write(f'**{len(pool)} destinations inédites possibles** · {len(suggestions)} suggestions affichées')
@@ -1829,4 +1833,8 @@ st.markdown("""<style>
 
 st.markdown("""<style>
 .tp69-stop{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:8px 12px;border-left:3px solid #398e98;margin-left:8px;color:#23434a}.tp69-stop.current{background:#d9eeeb;border-radius:6px}.tp69-stop span{font-variant-numeric:tabular-nums;font-size:.85rem}.tp67-train{padding:10px!important;min-height:0!important}.tp-bar{background:linear-gradient(#398e98,#093d50)!important}.tp-panel{border-radius:18px!important}.stApp{background:#f1f4f5!important}
+</style>""",unsafe_allow_html=True)
+
+st.markdown("""<style>
+.tp612-trip{color:#123c50;padding:8px 12px}.tp612-brand{font-weight:600;font-size:13px;margin-bottom:12px}.tp612-route{display:grid;grid-template-columns:1fr .8fr 1fr 1fr;gap:12px;align-items:center;margin-bottom:12px}.tp612-route strong{font-size:26px;display:block}.tp612-route small{display:block;color:#526b79}.tp612-track{text-align:center}.tp612-track hr{margin:5px 0;border:0;border-top:2px solid #498da5}.tp612-price{text-align:right;font-size:18px;font-weight:700}.tp-city-photo{width:100%!important;height:210px!important;object-fit:cover!important;max-width:100%!important}.stButton button[kind=primary],.stFormSubmitButton button[kind=primary]{background:#087eae!important;border-color:#087eae!important;color:white!important}@media(max-width:600px){.tp612-route{grid-template-columns:1fr .6fr 1fr}.tp612-price{grid-column:1/-1;text-align:left}}
 </style>""",unsafe_allow_html=True)
