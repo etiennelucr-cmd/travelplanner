@@ -18,10 +18,11 @@ import travel_v62 as v62
 import travel_v63 as v63
 import travel_v64 as v64
 import travel_v65 as v65
+import travel_v66 as v66
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.5', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.6', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -693,6 +694,14 @@ def cached_idea_photo(city, country):
 def travel_banner(title, subtitle):
     st.markdown(f'<div class="tp63-banner"><h2>{safe(title)}</h2><p>{safe(subtitle)}</p></div>',unsafe_allow_html=True)
 
+@st.cache_resource(ttl=86400, show_spinner=False)
+def public_feed66():
+    return v66.Feed(v66.download(v66.GTFS))
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def public_catalogue66(name):
+    return v66.catalogue(name)
+
 if section == '🚆 Transports':
     travel_banner('🚆 En route vers votre prochaine aventure','Train · Autocar · Covoiturage — comparez au même endroit')
     with st.form('tp63_transport'):
@@ -711,6 +720,7 @@ if section == '🚆 Transports':
         with st.spinner('Interrogation des sources configurées…'):
             for o,d,dt,label in legs:
                 jobs={}; token=st.secrets.get('SNCF_API_KEY',''); endpoint=st.secrets.get('TRANSPORT_API_URL','')
+                if mode in ('Tous','Train') and not token: jobs['GTFS public (directs)']=lambda: public_feed66().search(o,d,dt,hour)
                 if token and mode in ('Tous','Train'): jobs['SNCF horaires']=lambda: v63.sncf(o,d,dt,hour,token)
                 if endpoint: jobs['Agrégateur partenaire']=lambda: v63.partner(endpoint,st.secrets.get('TRANSPORT_API_TOKEN',''),dict(origin=o,destination=d,date=str(dt),time=str(hour),adults=adults,mode=mode))
                 rows,status=v63.aggregate(jobs)
@@ -736,9 +746,35 @@ if section == '🚆 Transports':
 
 if section == '🚉 Mobilité & gares':
     travel_banner('🚉 Mobilité & gares','SNCF · RER · Métro · Bus · Tramway')
-    source=st.radio('Réseau',['SNCF','IDFM'],horizontal=True)
+    source=st.radio('Réseau',['SNCF public','SNCF','IDFM'],horizontal=True)
+    if source=='SNCF public':
+        q=st.text_input('Nom de gare', 'Cannes')
+        if st.button('Identifier la gare'):
+            try:
+                st.session_state.gares66=[r for r in public_catalogue66('gares-de-voyageurs') if v62.key(q) in v62.key(r['nom'])][:50]
+            except Exception as e: st.warning('Référentiel indisponible : '+type(e).__name__)
+        candidates=st.session_state.get('gares66',[])
+        if candidates:
+            station=st.selectbox('Gare',candidates,format_func=lambda r:r['nom']+' · '+r['codes_uic'])
+            st.caption('UIC '+station['codes_uic'])
+            if st.button('Horaires d’ouverture'):
+                try:
+                    rows=[r for r in public_catalogue66('horaires-des-gares1') if v66.uic(r['uic']) in [v66.uic(x) for x in re.findall(r'\d{8,10}',station['codes_uic'])]]
+                    st.dataframe(pd.DataFrame(rows)[['jour','horaire_normal','horaire_ferie']] if rows else pd.DataFrame(),use_container_width=True)
+                    if not rows: st.info('Horaires non renseignés.')
+                except Exception as e: st.warning('Horaires indisponibles : '+type(e).__name__)
+            day=st.date_input('Date',min_value=date.today()); hour=st.time_input('À partir de'); board=st.radio('Tableau',['Départs','Arrivées'],horizontal=True)
+            if st.button('Afficher les circulations'):
+                try:
+                    rows=public_feed66().search(station['nom'],'',day,hour,board)
+                    st.caption('Horaires théoriques uniquement · temps réel non raccordé')
+                    for r in rows: st.write(r['time'].strftime('%H:%M')+' · '+r['label']+' · '+r['number']+' · '+r['head'])
+                    if not rows: st.info('Aucune circulation dans le flux pour cette sélection.')
+                except Exception as e: st.warning('GTFS indisponible : '+str(e))
+
     token=st.secrets.get('SNCF_API_KEY' if source=='SNCF' else 'IDFM_API_KEY','')
-    if not token:
+    if source=='SNCF public': pass
+    elif not token:
         st.info('Configurez la clé API du réseau dans les secrets Streamlit.')
     else:
         a,b=st.columns(2)
@@ -1671,7 +1707,7 @@ header[data-testid="stHeader"]{height:2.5rem;background:#f2f6fd}
 .block-container{padding-top:1rem!important}
 [data-testid="stSidebar"] .stRadio label{width:100%!important}
 [data-testid="stSidebar"] div[role="radiogroup"] label{width:100%!important;display:flex}
-.tp-city-photo{display:block;width:100%;height:150px;object-fit:cover;border-radius:14px 14px 0 0}
+.tp-city-photo{display:block;width:100%!important;max-width:none!important;height:150px;object-fit:cover;border-radius:14px 14px 0 0}
 .tp-city-placeholder{height:150px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#dbeafe,#a7d7e9);color:#235480;font-weight:700;border-radius:14px 14px 0 0}
 .tp-idea-photo{overflow:hidden;padding:0!important}
 .tp-idea-content{padding:14px}
