@@ -17,9 +17,11 @@ import streamlit as st
 import travel_v62 as v62
 import travel_v63 as v63
 import travel_v64 as v64
+import travel_v65 as v65
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.4', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.5', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -686,7 +688,7 @@ SEASON_BY_COUNTRY = {
 }
 @st.cache_data(ttl=86400, show_spinner=False)
 def cached_idea_photo(city, country):
-    return v62.photo(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
+    return v65.enrich(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
 
 def travel_banner(title, subtitle):
     st.markdown(f'<div class="tp63-banner"><h2>{safe(title)}</h2><p>{safe(subtitle)}</p></div>',unsafe_allow_html=True)
@@ -724,11 +726,11 @@ if section == '🚆 Transports':
             for x in sorted(rows,key=lambda x: (x['price'] is None,x['price'] or 0) if sort=='Prix' else x['duration'] if sort=='Durée' else str(x['departure'])):
                 with st.container(border=True):
                     a,b=st.columns([3,1]); a.markdown(f"**{x['provider']} · {x['mode']}**"); b.markdown('**Prix inconnu**' if x['price'] is None else f"**{x['price']:.2f} €**")
-                    st.write(f"{x['departure']} → {x['arrival']} · {x['duration']//60}h{x['duration']%60:02d}")
+                    st.write(f"{v64.stamp(x['departure'])} → {v64.stamp(x['arrival'])} · {x['duration']//60}h{x['duration']%60:02d}")
                     st.caption(str(x.get('availability','Non vérifiée'))+' · '+str(x.get('detail','')))
                     if str(x.get('url','')).startswith('https://'): st.link_button('Réserver / vérifier',x['url'])
             for name,state in status.items(): st.caption(name+' : '+state)
-            if not status: st.warning('Aucun connecteur configuré. Voir le cahier des charges.')
+            if not status: st.info('Horaires et offres non accessibles : aucun accès fournisseur actif.')
     with st.expander('Accès de secours aux transporteurs'):
         for name,url in v62.transport_links(origin,dest,day,hour,adults).items(): st.link_button(name,url)
 
@@ -778,14 +780,11 @@ if section == '🚉 Mobilité & gares':
                     st.write(d.get('severity',{}).get('name','Information'))
                     for m in d.get('messages',[]): st.text(m.get('text',''))
             except Exception as e: st.warning('Trafic indisponible : '+type(e).__name__)
-    with st.expander('Informations officielles et services en gare'):
-        st.link_button('Gares & Connexions','https://www.garesetconnexions.sncf/fr/gares-services')
-        st.link_button('Bonjour RATP','https://www.bonjour-ratp.fr/')
-        st.link_button('MonRER','https://monrer.fr/')
 
 if section == '🏨 Hôtels':
     travel_banner('🏨 Votre prochaine escale','Trouvez un hébergement et préparez votre budget')
     city=st.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
+    hotel_country=st.text_input("Pays (pour la recherche géographique)",value="France")
     a,b=st.columns(2)
     start=a.date_input('Arrivée',value=date.today(),min_value=date.today())
     end=b.date_input('Départ',value=start+timedelta(days=1),min_value=start+timedelta(days=1))
@@ -799,6 +798,12 @@ if section == '🏨 Hôtels':
         endpoint=st.secrets.get('HOTEL_API_URL',''); jobs={}
         if endpoint: jobs['Partenaire hébergement']=lambda: v63.partner(endpoint,st.secrets.get('HOTEL_API_TOKEN',''),dict(city=city,checkin=str(start),checkout=str(end),adults=adults,rooms=rooms))
         with st.spinner('Recherche…'): rows,status=v63.aggregate(jobs)
+        try:
+            geo=v65.location(city,hotel_country)
+            st.session_state.hotel_geo65=v65.nearby(geo['latitude'],geo['longitude'],hotel=True) if geo else []
+            st.session_state.hotel_geo_error65='' if geo else 'Ville et pays non identifiés.'
+        except Exception:
+            st.session_state.hotel_geo65=[]; st.session_state.hotel_geo_error65='Annuaire géographique temporairement indisponible.'
         st.session_state.tp63_hotels=(v63.clean_offers(rows,True),status,city,str(start),str(end))
     if 'tp63_hotels' in st.session_state:
         rows,status,c,ds,de=st.session_state.tp63_hotels; st.caption(f'{c} · {ds} → {de}')
@@ -812,7 +817,15 @@ if section == '🏨 Hôtels':
                 b.caption(str(x.get('availability','Non vérifiée')))
                 if str(x.get('url','')).startswith('https://'): b.link_button('Réserver / vérifier',x['url'])
         for name,state in status.items(): st.caption(name+' : '+state)
-        if not status: st.warning('Connecteur hôtel non configuré.')
+        if not status: st.info('Tarifs et disponibilités non accessibles : accès commercial non configuré.')
+        if st.session_state.get('hotel_geo65'):
+            st.subheader('Hébergements référencés autour de la ville')
+            st.caption('Annuaire OpenStreetMap — aucune disponibilité ni aucun tarif vérifiés.')
+            for h in st.session_state.hotel_geo65:
+                with st.container(border=True):
+                    st.markdown('**'+h['name']+'**'); st.caption(f"{h['distance']:.1f} km du centre · {h['kind']}")
+                    st.link_button('Localiser',h['url'])
+        elif st.session_state.get('hotel_geo_error65'): st.caption(st.session_state.hotel_geo_error65)
     if city.strip() and nights>0:
         with st.expander('Accès de secours'): st.link_button('Booking.com',v62.booking_link(city,start,end,adults,rooms))
 
@@ -821,8 +834,6 @@ if section == '💡 Idées':
     st.caption('Destinations inédites filtrées sans aucun doublon avec tes voyages passés, prévus ou envies, classées par saison idéale.')
     catalog = read_json(ROOT / 'data' / 'europe-cities.json', {})
     st.caption('Saisons indicatives issues du catalogue local, non des prévisions météo.')
-    with st.expander('Sources d’inspiration et calendrier climatique'):
-        for label, url in v62.SOURCES.items(): st.link_button(label, url)
     local_ideas = read_json(ROOT/'data'/'places-local.json', {})
     visited_countries = Counter(
         country_for(part, t.get('country', ''))
@@ -880,17 +891,18 @@ if section == '💡 Idées':
     country_order = list(by_country)
     rng.shuffle(country_order)
     suggestions = []
-    while any(by_country.values()) and len(suggestions) < 36:
+    while any(by_country.values()) and len(suggestions) < 9:
         for c in country_order:
-            if by_country[c] and len(suggestions) < 36:
+            if by_country[c] and len(suggestions) < 9:
                 suggestions.append(by_country[c].pop())
 
     st.write(f'**{len(pool)} destinations inédites possibles** · {len(suggestions)} suggestions affichées')
-    for offset in range(0, min(len(suggestions), 40), 3):
+    for offset in range(0, len(suggestions), 3):
         cols = st.columns(3)
         for col, (country, cityname) in zip(cols, suggestions[offset:offset + 3]):
             with col:
-                photo_info = cached_idea_photo(cityname, country)
+                enriched = cached_idea_photo(cityname, country)
+                photo_info = enriched['photo']
                 photo = photo_info[0] if photo_info else ''
                 picture = (
                     f'<img src="{safe(photo)}" alt="Vue de {safe(cityname)}" class="tp-city-photo">'
@@ -903,30 +915,19 @@ if section == '💡 Idées':
                     f'<p>{safe(country)} · <small>{seasons_str}</small></p></div></div>',
                     unsafe_allow_html=True
                 )
-                if photo_info: st.caption(f'Photo : {photo_info[2]} · [Pexels]({photo_info[1]})')
+                if photo_info: st.caption(f'Photo : {photo_info[2]} · [Source et licence]({photo_info[1]})')
                 with st.expander('Lieux à visiter'):
                     recommendations = v62.places(cityname, country, local_ideas)
                     for place in recommendations:
                         st.markdown(f'- [{place}](https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(place+" "+cityname+" "+country)})')
-                    citykey=country+'_'+cityname
-                    if st.button('Enrichir les visites',key='enrich64_'+citykey):
-                        try: st.session_state['geo64_'+citykey]=v64.tourist(cityname,country)
-                        except Exception as e: st.warning('Source géographique indisponible : '+type(e).__name__)
-                    candidates=st.session_state.get('geo64_'+citykey,[])
-                    if candidates:
-                        geo=st.selectbox('Confirmer la localisation',candidates,format_func=lambda p:p['title'],key='geochoice64_'+citykey)
-                        if st.button('Charger les attractions',key='load64_'+citykey):
-                            try: st.session_state['poi64_'+citykey]=v64.nearby(geo['lat'],geo['lon'])
-                            except Exception as e: st.warning('OpenStreetMap indisponible : '+type(e).__name__)
-                    extra=st.session_state.get('poi64_'+citykey,[])
-                    if extra:
-                        st.caption('Suggestions OpenStreetMap · © contributeurs OpenStreetMap · rayon 8 km')
-                        for place in list(dict.fromkeys(extra))[:8]: st.write(place)
-                    st.markdown('[Génération Voyage](https://generationvoyage.fr/) · [Tripadvisor](https://www.tripadvisor.fr/)')
-                    if len(recommendations)<4: st.caption('Catalogue incomplet : moins de quatre lieux identifiés.')
-                    st.link_button('Rechercher les attractions', 'https://www.google.com/maps/search/?api=1&query='+urllib.parse.quote('attractions touristiques '+cityname+' '+country))
-                    st.link_button('Photos Pexels', 'https://www.pexels.com/search/'+urllib.parse.quote(cityname+' '+country)+'/')
-                    st.link_button('Photos Getty Images (licence requise)', 'https://www.gettyimages.fr/photos/'+urllib.parse.quote(cityname.replace(' ','-')))
+                    seen={v62.key(x) for x in recommendations}
+                    for place in enriched['places']:
+                        if len(seen)>=8: break
+                        if v62.key(place['name']) in seen: continue
+                        seen.add(v62.key(place['name']))
+                        st.markdown(f"- [{place['name']}]({place['url']}) · {place['distance']:.1f} km du centre")
+                    if enriched['places']: st.caption('© contributeurs OpenStreetMap · rayon 8 km')
+                    if len(seen)<4: st.caption('Données touristiques partielles.')
                 for label, target in [('🚆 Transports','🚆 Transports'),('🏨 Hôtels','🏨 Hôtels')]:
                     st.button(label,key=target+country+cityname,on_click=lambda t=target,c=cityname: st.session_state.update(tp_nav_selected=t, tp_destination=c, tp_transport_dest=c, tp_hotel_dest=c))
                 if st.button('♡ Ajouter à mes envies', key='idea_' + country + '_' + cityname):
