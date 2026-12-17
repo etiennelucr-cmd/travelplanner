@@ -19,7 +19,7 @@ def board(feed,station,day,hour,mode):
     if not ids: raise ValueError('Gare absente du flux horaire')
     start=datetime.combine(day,hour); end=datetime.combine(day+timedelta(days=1),datetime.min.time())
     active={d:feed.active(d) for d in (day-timedelta(days=1),day)}
-    hits=[]; termini={}; seen=set()
+    hits=[]; termini={}; seen=set(); calls={}
     with zipfile.ZipFile(io.BytesIO(feed.data)) as z:
         for r in feed.rows(z,'stop_times.txt'):
             tid=r['trip_id']; trip=feed.trips.get(tid)
@@ -27,6 +27,7 @@ def board(feed,station,day,hour,mode):
             try: seq=int(r['stop_sequence'])
             except (ValueError,KeyError): continue
             sid=r['stop_id']; name=feed.stops.get(sid,{}).get('stop_name','')
+            calls.setdefault(tid,{})[seq]=(name,r.get('arrival_time',''),r.get('departure_time',''))
             if tid not in termini: termini[tid]=[(seq,name),(seq,name)]
             else:
                 if seq<termini[tid][0][0]: termini[tid][0]=(seq,name)
@@ -45,6 +46,8 @@ def board(feed,station,day,hour,mode):
         identity=(tid,d,seq,t)
         if identity in seen: continue
         seen.add(identity); trip=feed.trips[tid]; route=feed.routes.get(trip['route_id'],{})
-        head=(r.get('stop_headsign') or trip.get('trip_headsign') or last[1]) if dep else first[1]
-        out.append(dict(time=t,head=head or 'Non renseigné',number=trip.get('trip_short_name') or '',label=route.get('route_long_name') or route.get('route_short_name') or 'Train',line=route.get('route_short_name','')))
+        head=last[1] if dep else first[1]
+        label=route.get('route_long_name') or route.get('route_short_name') or 'Train'
+        kind=next((x for x in ('OUIGO','TGV INOUI','TGV','INTERCITÉS','TER','EUROSTAR') if x in label.upper()),'Train')
+        out.append(dict(time=t,head=head or 'Non renseigné',number=trip.get('trip_short_name') or '',label=route.get('route_long_name') or route.get('route_short_name') or 'Train',line=route.get('route_short_name',''),kind=kind,calls=[v for _,v in sorted(calls[tid].items())]))
     return sorted(out,key=lambda r:r['time'])[:80]

@@ -20,6 +20,7 @@ import travel_v64 as v64
 import travel_v65 as v65
 import travel_v66 as v66
 import travel_v67 as v67
+import travel_v68 as v68
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
@@ -771,7 +772,10 @@ if section == '🚉 Mobilité & gares':
         if saved and saved[0]==signature:
             st.markdown(f'<div class="tp67-board-title">{safe(mode)} · {day:%d/%m/%Y}</div>',unsafe_allow_html=True)
             for r in saved[1]:
-                st.markdown(f'<div class="tp67-train"><div class="tp67-time">{r["time"]:%H:%M}</div><div class="tp67-dest"><strong>{safe(r["head"])}</strong><small>{safe(r["label"])} · Train {safe(r["number"] or "—")}</small></div><div class="tp67-platform">Voie<br>—</div></div>',unsafe_allow_html=True)
+                st.markdown(f'<div class="tp67-train"><div class="tp67-time">{r["time"]:%H:%M}</div><div class="tp67-dest"><strong>{safe(r["head"])}</strong><small>{safe(r.get("kind","Train"))} · n° {safe(r["number"] or "Non renseigné")}</small></div><div class="tp67-platform">Voie<br>—</div></div>',unsafe_allow_html=True)
+                with st.expander('Détail du trajet · '+str(r['number'])):
+                    for name,arr,dep in r.get('calls',[]):
+                        st.write(f'{name} · {arr[:5]} / {dep[:5]}')
             if not saved[1]: st.info('Aucune circulation trouvée dans le flux pour cette sélection.')
             st.caption('Horaires théoriques SNCF · Temps réel non raccordé · Voies non renseignées')
         try:
@@ -799,6 +803,39 @@ if section == '🏨 Hôtels':
     extras=a.number_input('Restauration et activités (€)',0,100000,0)
     nights=(end-start).days
     st.metric('Budget estimatif du séjour',f'{nights*rooms*budget+transport+extras} €')
+    token=st.secrets.get('BOOKING_API_KEY','')
+    affiliate=st.secrets.get('BOOKING_AFFILIATE_ID','')
+    if token and affiliate:
+        booking_city=st.number_input('Identifiant ville Booking.com',value=0,step=1)
+        sandbox=bool(st.secrets.get('BOOKING_SANDBOX',False))
+        if sandbox: st.warning('Booking.com : environnement de test, offres non commerciales.')
+        sig=(booking_city,str(start),str(end),adults,rooms,sandbox)
+        if st.button('Rechercher sur Booking.com',type='primary'):
+            st.session_state.pop('booking68',None)
+            try:
+                base=v68.criteria(booking_city,start,end,adults,rooms)
+                result=v68.booking('accommodations/search',base,token,affiliate,sandbox)
+                st.session_state.booking68=(sig,base,result.get('data',[]))
+            except Exception as e: st.warning(str(e) if isinstance(e,ValueError) else 'Connexion Booking.com indisponible.')
+        saved=st.session_state.get('booking68')
+        if saved and saved[0]==sig:
+            base,results=saved[1:]
+            for item in results:
+                ident=item.get('id'); price=item.get('price') or {}
+                with st.container(border=True):
+                    st.write('Hébergement Booking.com · '+str(ident))
+                    st.write('Prix total : '+str(price.get('total','Non renseigné'))+' '+str(price.get('currency','')))
+                    if st.button('Vérifier les chambres',key='booking68_'+str(ident)):
+                        try: st.session_state['booking68_detail_'+str(ident)]=(sig,v68.booking('accommodations/availability',v68.availability_payload(base,[ident]),token,affiliate,sandbox).get('data',[]))
+                        except Exception: st.warning('Disponibilité non vérifiée.')
+                    detail=st.session_state.get('booking68_detail_'+str(ident))
+                    if detail and detail[0]==sig:
+                        for entry in detail[1]:
+                            for product in entry.get('products',[]):
+                                st.write('Chambre : '+str(product.get('room','Non renseignée')))
+                                st.write('Prix : '+str(product.get('price',{}).get('total','Non renseigné')))
+                    url=item.get('url','')
+                    if not sandbox and isinstance(url,str) and url.startswith('https://'): st.link_button('Réserver sur Booking.com',url)
     if st.button('Rechercher les hébergements',type='primary') and city.strip() and nights>0:
         endpoint=st.secrets.get('HOTEL_API_URL',''); jobs={}
         if endpoint: jobs['Partenaire hébergement']=lambda: v63.partner(endpoint,st.secrets.get('HOTEL_API_TOKEN',''),dict(city=city,checkin=str(start),checkout=str(end),adults=adults,rooms=rooms))
