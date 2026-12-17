@@ -16,9 +16,10 @@ import random
 import streamlit as st
 import travel_v62 as v62
 import travel_v63 as v63
+import travel_v64 as v64
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.3', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.4', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -350,7 +351,7 @@ def htmlsafe(value):
 
 with st.sidebar:
     st.markdown('## ✈️ Travel Planner')
-    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées','🚆 Transports','🏨 Hôtels']
+    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées','🚆 Transports','🚉 Mobilité & gares','🏨 Hôtels']
     if st.session_state.get('tp_nav_selected') not in nav_items:
         st.session_state['tp_nav_selected']=nav_items[0]
     with st.container(key='tp_nav_buttons'):
@@ -731,6 +732,57 @@ if section == '🚆 Transports':
     with st.expander('Accès de secours aux transporteurs'):
         for name,url in v62.transport_links(origin,dest,day,hour,adults).items(): st.link_button(name,url)
 
+if section == '🚉 Mobilité & gares':
+    travel_banner('🚉 Mobilité & gares','SNCF · RER · Métro · Bus · Tramway')
+    source=st.radio('Réseau',['SNCF','IDFM'],horizontal=True)
+    token=st.secrets.get('SNCF_API_KEY' if source=='SNCF' else 'IDFM_API_KEY','')
+    if not token:
+        st.info('Configurez la clé API du réseau dans les secrets Streamlit.')
+    else:
+        a,b=st.columns(2)
+        origin=a.text_input('Gare ou ville de départ', 'Évry-Courcouronnes')
+        dest=b.text_input('Gare ou ville d’arrivée','Paris Montparnasse')
+        if st.button('Identifier les arrêts'):
+            try:
+                st.session_state.mob64=(source,v64.places(source,token,origin),v64.places(source,token,dest))
+            except Exception as e: st.warning('Recherche indisponible : '+type(e).__name__)
+        saved=st.session_state.get('mob64')
+        if saved and saved[0]==source and saved[1]:
+            aa=st.selectbox('Départ identifié',saved[1],format_func=lambda p:p.get('name',p['id']))
+            bb=st.selectbox('Arrivée identifiée',saved[2],format_func=lambda p:p.get('name',p['id'])) if saved[2] else None
+            day=st.date_input('Date du déplacement',min_value=date.today())
+            hour=st.time_input('Heure du déplacement')
+            if st.button('Calculer le trajet',disabled=bb is None):
+                try:
+                    rows=v64.journeys(source,token,aa['id'],bb['id'],day,hour)
+                    if not rows: st.info('Aucun itinéraire retourné.')
+                    for j in rows:
+                        with st.container(border=True):
+                            st.subheader(v64.stamp(j.get('departure_date_time'))+' → '+v64.stamp(j.get('arrival_date_time')))
+                            st.caption(str(j.get('duration',0)//60)+' min · Prix et places non vérifiés')
+                            for leg in j.get('sections',[]):
+                                st.write(leg.get('display_informations',{}).get('label',leg.get('type',''))+' : '+leg.get('from',{}).get('name','')+' → '+leg.get('to',{}).get('name',''))
+                except Exception as e: st.warning('Itinéraire indisponible : '+type(e).__name__)
+            if st.button('Prochains départs',disabled=aa.get('embedded_type')!='stop_area'):
+                try:
+                    rows=v64.departures(source,token,aa['id'])
+                    if not rows: st.info('Aucun départ retourné.')
+                    for d in rows:
+                        st.write(v64.stamp(d.get('stop_date_time',{}).get('departure_date_time'))+' · '+d.get('display_informations',{}).get('direction',''))
+                except Exception as e: st.warning('Départs indisponibles : '+type(e).__name__)
+        if source=='IDFM' and st.button('Informations trafic'):
+            try:
+                rows=v64.traffic(token)
+                if not rows: st.info('Aucune perturbation retournée par cette requête.')
+                for d in rows:
+                    st.write(d.get('severity',{}).get('name','Information'))
+                    for m in d.get('messages',[]): st.text(m.get('text',''))
+            except Exception as e: st.warning('Trafic indisponible : '+type(e).__name__)
+    with st.expander('Informations officielles et services en gare'):
+        st.link_button('Gares & Connexions','https://www.garesetconnexions.sncf/fr/gares-services')
+        st.link_button('Bonjour RATP','https://www.bonjour-ratp.fr/')
+        st.link_button('MonRER','https://monrer.fr/')
+
 if section == '🏨 Hôtels':
     travel_banner('🏨 Votre prochaine escale','Trouvez un hébergement et préparez votre budget')
     city=st.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
@@ -856,6 +908,21 @@ if section == '💡 Idées':
                     recommendations = v62.places(cityname, country, local_ideas)
                     for place in recommendations:
                         st.markdown(f'- [{place}](https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(place+" "+cityname+" "+country)})')
+                    citykey=country+'_'+cityname
+                    if st.button('Enrichir les visites',key='enrich64_'+citykey):
+                        try: st.session_state['geo64_'+citykey]=v64.tourist(cityname,country)
+                        except Exception as e: st.warning('Source géographique indisponible : '+type(e).__name__)
+                    candidates=st.session_state.get('geo64_'+citykey,[])
+                    if candidates:
+                        geo=st.selectbox('Confirmer la localisation',candidates,format_func=lambda p:p['title'],key='geochoice64_'+citykey)
+                        if st.button('Charger les attractions',key='load64_'+citykey):
+                            try: st.session_state['poi64_'+citykey]=v64.nearby(geo['lat'],geo['lon'])
+                            except Exception as e: st.warning('OpenStreetMap indisponible : '+type(e).__name__)
+                    extra=st.session_state.get('poi64_'+citykey,[])
+                    if extra:
+                        st.caption('Suggestions OpenStreetMap · © contributeurs OpenStreetMap · rayon 8 km')
+                        for place in list(dict.fromkeys(extra))[:8]: st.write(place)
+                    st.markdown('[Génération Voyage](https://generationvoyage.fr/) · [Tripadvisor](https://www.tripadvisor.fr/)')
                     if len(recommendations)<4: st.caption('Catalogue incomplet : moins de quatre lieux identifiés.')
                     st.link_button('Rechercher les attractions', 'https://www.google.com/maps/search/?api=1&query='+urllib.parse.quote('attractions touristiques '+cityname+' '+country))
                     st.link_button('Photos Pexels', 'https://www.pexels.com/search/'+urllib.parse.quote(cityname+' '+country)+'/')
