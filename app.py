@@ -15,9 +15,10 @@ import urllib.parse
 import random
 import streamlit as st
 import travel_v62 as v62
+import travel_v63 as v63
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='Travel Planner V6.5', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.3', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -639,6 +640,7 @@ DESTINATION_ALIASES={
 }
 
 DESTINATION_ALIASES.update(v62.ALIASES)
+DESTINATION_ALIASES.update(v63.ALIASES)
 
 def destination_alias(value):
     key=destination_key(value)
@@ -685,31 +687,52 @@ SEASON_BY_COUNTRY = {
 def cached_idea_photo(city, country):
     return v62.photo(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
 
+def travel_banner(title, subtitle):
+    st.markdown(f'<div class="tp63-banner"><h2>{safe(title)}</h2><p>{safe(subtitle)}</p></div>',unsafe_allow_html=True)
+
 if section == '🚆 Transports':
-    st.subheader('🚆 Comparateur de transports')
-    st.caption('Recherche assistée : horaires, prix et places sont à vérifier chez les transporteurs. Aucun tarif simulé.')
-    a,b=st.columns(2)
-    origin=a.text_input('Départ',value='Paris',key='tp_origin')
-    dest=b.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_transport_dest')
-    day=a.date_input('Date de départ',min_value=date.today(),key='tp_depart_day')
-    hour=b.time_input('Heure souhaitée',value=datetime.strptime('10:00','%H:%M').time())
-    adults=a.number_input('Voyageurs',1,9,1)
-    roundtrip=b.checkbox('Aller-retour')
-    if roundtrip: retour=b.date_input('Retour',min_value=day,value=day)
-    mode=st.selectbox('Mode',['Tous','Train','Bus','Covoiturage'])
-    if origin.strip() and dest.strip():
-        summary=f'{origin} → {dest} · {day:%d/%m/%Y} vers {hour:%H:%M} · {adults} voyageur(s)'
-        if roundtrip: summary+=f' · Retour {retour:%d/%m/%Y}'
-        st.code(summary,language=None)
-        for name,url in v62.transport_links(origin,dest,day,hour,adults).items():
-            if mode=='Train' and name not in ['SNCF Connect','OUIGO','Trainline']: continue
-            if mode=='Bus' and name not in ['FlixBus','BlaBlaCar']: continue
-            if mode=='Covoiturage' and name!='BlaBlaCar': continue
-            st.link_button(name+' — consulter les offres',url)
-        st.caption('Les critères sont à reporter sur les sites lorsque le préremplissage n’est pas disponible. BlaBlaCar : vérifier aussi l’heure et le retour.')
+    travel_banner('🚆 En route vers votre prochaine aventure','Train · Autocar · Covoiturage — comparez au même endroit')
+    with st.form('tp63_transport'):
+        a,b=st.columns(2)
+        origin=a.text_input('Départ',value='Paris',key='tp_origin')
+        dest=b.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_transport_dest')
+        day=a.date_input('Date de départ',min_value=date.today())
+        hour=b.time_input('Heure souhaitée',value=datetime.strptime('10:00','%H:%M').time())
+        adults=a.number_input('Voyageurs',1,9,1)
+        retour=b.date_input('Retour facultatif',value=None,min_value=day)
+        mode=st.selectbox('Mode',['Tous','Train','Bus','Covoiturage'])
+        submitted=st.form_submit_button('Rechercher les transports',type='primary')
+    if submitted and origin.strip() and dest.strip():
+        legs=[(origin,dest,day,'Aller')]+([(dest,origin,retour,'Retour')] if retour else [])
+        results=[]
+        with st.spinner('Interrogation des sources configurées…'):
+            for o,d,dt,label in legs:
+                jobs={}; token=st.secrets.get('SNCF_API_KEY',''); endpoint=st.secrets.get('TRANSPORT_API_URL','')
+                if token and mode in ('Tous','Train'): jobs['SNCF horaires']=lambda: v63.sncf(o,d,dt,hour,token)
+                if endpoint: jobs['Agrégateur partenaire']=lambda: v63.partner(endpoint,st.secrets.get('TRANSPORT_API_TOKEN',''),dict(origin=o,destination=d,date=str(dt),time=str(hour),adults=adults,mode=mode))
+                rows,status=v63.aggregate(jobs)
+                results.append((label,v63.clean_offers(rows),status))
+        st.session_state.tp63_results=(results,datetime.now().isoformat(timespec='minutes'),origin,dest,str(day),mode)
+    if 'tp63_results' in st.session_state:
+        results,stamp,o,d,dt,requested_mode=st.session_state.tp63_results
+        st.caption(f'Recherche : {o} → {d} · {dt} · {requested_mode} · Actualisation {stamp}')
+        sort=st.selectbox('Trier par',['Prix','Durée','Départ'])
+        for label,rows,status in results:
+            st.subheader(label)
+            if not rows: st.info('Aucune offre récupérée. Cela ne signifie pas que les trains ou bus sont complets.')
+            for x in sorted(rows,key=lambda x: (x['price'] is None,x['price'] or 0) if sort=='Prix' else x['duration'] if sort=='Durée' else str(x['departure'])):
+                with st.container(border=True):
+                    a,b=st.columns([3,1]); a.markdown(f"**{x['provider']} · {x['mode']}**"); b.markdown('**Prix inconnu**' if x['price'] is None else f"**{x['price']:.2f} €**")
+                    st.write(f"{x['departure']} → {x['arrival']} · {x['duration']//60}h{x['duration']%60:02d}")
+                    st.caption(str(x.get('availability','Non vérifiée'))+' · '+str(x.get('detail','')))
+                    if str(x.get('url','')).startswith('https://'): st.link_button('Réserver / vérifier',x['url'])
+            for name,state in status.items(): st.caption(name+' : '+state)
+            if not status: st.warning('Aucun connecteur configuré. Voir le cahier des charges.')
+    with st.expander('Accès de secours aux transporteurs'):
+        for name,url in v62.transport_links(origin,dest,day,hour,adults).items(): st.link_button(name,url)
 
 if section == '🏨 Hôtels':
-    st.subheader('🏨 Hôtels & Hébergements')
+    travel_banner('🏨 Votre prochaine escale','Trouvez un hébergement et préparez votre budget')
     city=st.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
     a,b=st.columns(2)
     start=a.date_input('Arrivée',value=date.today(),min_value=date.today())
@@ -720,11 +743,29 @@ if section == '🏨 Hôtels':
     extras=a.number_input('Restauration et activités (€)',0,100000,0)
     nights=(end-start).days
     st.metric('Budget estimatif du séjour',f'{nights*rooms*budget+transport+extras} €')
-    st.caption('Estimation personnelle, pas un tarif Booking.com. Les filtres et disponibilités sont à vérifier sur Booking.com.')
-    if city.strip() and nights>0: st.link_button('Rechercher sur Booking.com',v62.booking_link(city,start,end,adults,rooms))
+    if st.button('Rechercher les hébergements',type='primary') and city.strip() and nights>0:
+        endpoint=st.secrets.get('HOTEL_API_URL',''); jobs={}
+        if endpoint: jobs['Partenaire hébergement']=lambda: v63.partner(endpoint,st.secrets.get('HOTEL_API_TOKEN',''),dict(city=city,checkin=str(start),checkout=str(end),adults=adults,rooms=rooms))
+        with st.spinner('Recherche…'): rows,status=v63.aggregate(jobs)
+        st.session_state.tp63_hotels=(v63.clean_offers(rows,True),status,city,str(start),str(end))
+    if 'tp63_hotels' in st.session_state:
+        rows,status,c,ds,de=st.session_state.tp63_hotels; st.caption(f'{c} · {ds} → {de}')
+        if not rows: st.info('Aucun hébergement récupéré ; disponibilité inconnue.')
+        for x in sorted(rows,key=lambda x:(x['price'] is None,x['price'] or 0)):
+            with st.container(border=True):
+                a,b=st.columns([1,3]);
+                if str(x.get('photo','')).startswith('https://'): a.image(x['photo'])
+                b.markdown('**'+str(x['name'])+'**'); b.write(str(x['provider']))
+                b.write('Prix inconnu' if x['price'] is None else f"{x['price']:.2f} € · {x.get('price_basis','Base tarifaire non précisée')}")
+                b.caption(str(x.get('availability','Non vérifiée')))
+                if str(x.get('url','')).startswith('https://'): b.link_button('Réserver / vérifier',x['url'])
+        for name,state in status.items(): st.caption(name+' : '+state)
+        if not status: st.warning('Connecteur hôtel non configuré.')
+    if city.strip() and nights>0:
+        with st.expander('Accès de secours'): st.link_button('Booking.com',v62.booking_link(city,start,end,adults,rooms))
 
 if section == '💡 Idées':
-    st.subheader('💡 Idées de prochaines destinations')
+    travel_banner('🌍 Idées de prochaines destinations','Explorez les villes et préparez vos prochaines découvertes')
     st.caption('Destinations inédites filtrées sans aucun doublon avec tes voyages passés, prévus ou envies, classées par saison idéale.')
     catalog = read_json(ROOT / 'data' / 'europe-cities.json', {})
     st.caption('Saisons indicatives issues du catalogue local, non des prévisions météo.')
@@ -1604,4 +1645,15 @@ section[data-testid="stSidebar"] .st-key-tp_nav_buttons [data-testid="stButton"]
 section[data-testid="stSidebar"] .st-key-tp_nav_buttons [data-testid="stButton"] button[kind="primary"] {background:#087bce!important;color:#fff!important}
 section[data-testid="stSidebar"] .st-key-tp_nav_buttons [data-testid="stButton"] button:hover {filter:brightness(1.14)}
 section[data-testid="stSidebar"] .st-key-tp_nav_buttons [data-testid="stVerticalBlock"] {gap:8px!important}
+</style>""",unsafe_allow_html=True)
+
+st.markdown("""<style>
+.stApp,header[data-testid="stHeader"]{background:#f6f5ef!important;color:#23434a}
+section[data-testid="stSidebar"]{background:linear-gradient(165deg,#163e45,#28666a)!important}
+section[data-testid="stSidebar"] .st-key-tp_nav_buttons button[kind="secondary"]{background:#28575c!important}
+section[data-testid="stSidebar"] .st-key-tp_nav_buttons button[kind="primary"]{background:#418b83!important}
+h1,h2,h3{color:#234e53} .tp63-banner{padding:30px 26px;border-radius:20px;background:linear-gradient(115deg,#17565d,#438d88 70%,#d4c29b);color:white;margin-bottom:18px}
+.tp63-banner h2,.tp63-banner p{color:white;margin:0}.tp63-banner p{margin-top:8px}
+.tp-city-photo,.tp-city-placeholder{height:205px!important}.tp-city-placeholder{background:linear-gradient(120deg,#dcebe5,#e8d8ba)!important;color:#28575c!important}
+[data-testid="stMetric"]{border-color:#d6e4dd!important;border-radius:16px!important}.tp-idea{border:1px solid #d6e4dd!important}
 </style>""",unsafe_allow_html=True)

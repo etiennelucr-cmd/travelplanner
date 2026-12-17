@@ -1,0 +1,27 @@
+TRAVELPLANNER — CORRECTIF CUMULATIF V6.3
+17 décembre 2026
+Base : patch V6.2 fourni, moteur Streamlit/Supabase. Numéro de livraison, pas de rétrogradation du moteur.
+
+1. Objectif
+Afficher les résultats dans TravelPlanner, avec réservation externe uniquement après sélection. Design carnet de voyage : vert océan, sable, cartes panoramiques, bandeaux et navigation harmonisés. Préserver les données, authentification, météo, carte, visites et voyages.
+
+2. Livré
+- Formulaire transports, aller et retour facultatif, résultats en cartes, tri prix/durée/départ, horodatage, état des sources, prix inconnu si absent.
+- Connecteur SNCF horaires Navitia à configurer : SNCF_API_KEY. Résolution de gare par premier résultat, à vérifier ; pas d'inventaire commercial, pas de tarif ni de disponibilité. Couverture et horizon selon API.
+- Connecteur générique agrégateur HTTPS : TRANSPORT_API_URL et TRANSPORT_API_TOKEN (facultatif). Ce n'est pas une API officielle de Trainline, OUIGO, FlixBus ou BlaBlaCar. Un serveur partenaire autorisé doit être fourni séparément.
+- Hôtels : cartes, prix et base tarifaire si fournis, photos, disponibilité, budget personnel. HOTEL_API_URL et HOTEL_API_TOKEN : même contrat générique ; pas de connexion Booking directe livrée.
+- Liens externes conservés dans un volet de secours, jamais assimilés à des offres.
+- Alias : 65 groupes supplémentaires, rapprochement textuel ; pas de couverture exhaustive ni d'identifiants géographiques.
+- Idées : bandeau, photos panoramiques, conservation du catalogue et des lieux V6.2. Pexels facultatif, Getty sous licence. Pas de nouvelle ingestion climatique ni de couverture 4–8 lieux exhaustive.
+
+3. Contrat des connecteurs génériques
+GET HTTPS, paramètres transports origin,destination,date,time,adults,mode ; hôtels city,checkin,checkout,adults,rooms. Réponse JSON objet offers (tableau). Transport : provider,mode,departure,arrival,duration (minutes),price (nombre ou null),currency EUR si prix, availability,detail,url. Hôtel : provider,name,price,currency EUR si prix,price_basis,availability,photo,url. Le serveur doit filtrer les critères et retourner uniquement des offres réelles. Aucun serveur partenaire fourni. Les prix non EUR sont rejetés, pas convertis. Déduplication simple, pas de rapprochement inter-vendeurs garanti.
+
+4. Installation
+Sauvegarder le dépôt. Remplacer app.py, travel_v62.py, ajouter travel_v63.py. Conserver data/, secrets, voyages et configuration. Redéployer Streamlit. Ajouter les secrets uniquement dans Streamlit, jamais dans Git. Sans clé/serveur partenaire, aucune offre commerciale ne sera affichée. Les accès externes restent disponibles en secours.
+
+5. Validation
+Compilation Python des trois modules PASS. Huit assertions locales sur alias, agrégation, erreurs, prix et déduplication PASS. Aucun test réseau réel, rendu Streamlit, Supabase ou réservation effectué. Le correctif est partiel : le moteur d'affichage est livré mais les accès commerciaux ne sont pas acquis. Les interfaces HTML/PowerShell historiques ne sont pas modifiées.
+
+6. Restant
+Connecteurs commerciaux autorisés pour les cinq plateformes et Booking, tests réels, photos autorisées et lieux pour toutes les villes, ingestion des trois sources d'inspiration, identifiants géographiques, partage des dates, filtres avancés et surveillance tarifaire. Ne pas inventer de données. Le cahier V6.2 est conservé dans le ZIP pour historique.
