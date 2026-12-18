@@ -26,10 +26,12 @@ import travel_v610 as v610
 import travel_v611 as v611
 import travel_v612 as v612
 import travel_v613 as v613
+import travel_v614 as v614
+import travel_v615 as v615
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).parent
-st.set_page_config(page_title='TravelPlanner — Correctif V6.13', page_icon='🧭', layout='wide')
+st.set_page_config(page_title='TravelPlanner — Correctif V6.15', page_icon='🧭', layout='wide')
 st.markdown('''<style>
 section[data-testid="stSidebar"]{background:linear-gradient(180deg,#102f53,#193e62);color:white}
 section[data-testid="stSidebar"] *{color:inherit}
@@ -360,7 +362,7 @@ def htmlsafe(value):
 
 with st.sidebar:
     st.markdown('## ✈️ Travel Planner')
-    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées','🚉 Mobilité & gares','🏨 Hôtels']
+    nav_items=['📊 Tableau de bord','🗺️ Carte & voyages','🏛️ Visites','🌦️ Météo','💡 Idées','🚉 Mobilité & gares']
     if st.session_state.get('tp_nav_selected') == '🚆 Transports': st.session_state['tp_nav_selected']='🚉 Mobilité & gares'
     if st.session_state.get('tp_nav_selected') not in nav_items:
         st.session_state['tp_nav_selected']=nav_items[0]
@@ -709,18 +711,21 @@ SEASON_BY_COUNTRY = {
 }
 @st.cache_data(ttl=86400, show_spinner=False)
 def cached_locations610(city,country):
-    return v610.locations(city,country)
+    return v614.locations(city,country)
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def cached_idea_photo(city, country):
-    return v613.enrich(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
+    return v614.enrich(city, country, str(st.secrets.get('PEXELS_API_KEY','')))
 
 def travel_banner(title, subtitle):
     st.markdown(f'<div class="tp63-banner"><h2>{safe(title)}</h2><p>{safe(subtitle)}</p></div>',unsafe_allow_html=True)
 
 @st.cache_resource(ttl=86400, show_spinner=False)
 def public_feed66():
-    return v66.Feed(v66.download(v66.GTFS))
+    feed=v66.Feed(v66.download(v66.GTFS))
+    feed._original_match=feed.match
+    feed.match=lambda q:v614.station_match(feed,q)
+    return feed
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def public_catalogue66(name):
@@ -752,8 +757,10 @@ if section == '🚉 Mobilité & gares' and mobility_view=='Comparateur de transp
         with st.spinner('Interrogation des sources configurées…'):
             for o,d,dt,label in legs:
                 jobs={}; token=st.secrets.get('SNCF_API_KEY',''); endpoint=st.secrets.get('TRANSPORT_API_URL','')
-                if mode in ('Tous','Train') and not token: jobs['GTFS public (directs)']=lambda: public_feed66().search(o,d,dt,hour)
+                if mode in ('Tous','Train') : jobs['GTFS public (directs)']=lambda: v614.search(public_feed66(),o,d,dt,hour)
                 if token and mode in ('Tous','Train'): jobs['SNCF horaires']=lambda: v63.sncf(o,d,dt,hour,token)
+                navtoken=st.secrets.get('NAVITIA_API_KEY',''); coverage=st.secrets.get('NAVITIA_COVERAGE','')
+                if navtoken and coverage and mode!='Covoiturage': jobs['Navitia']=lambda: v615.Navitia(navtoken,coverage).search(o,d,dt,hour,mode)
                 if endpoint: jobs['Agrégateur partenaire']=lambda: v63.partner(endpoint,st.secrets.get('TRANSPORT_API_TOKEN',''),dict(origin=o,destination=d,date=str(dt),time=str(hour),adults=adults,mode=mode))
                 rows,status=v63.aggregate(jobs)
                 results.append((label,v63.clean_offers(rows),status))
@@ -768,6 +775,11 @@ if section == '🚉 Mobilité & gares' and mobility_view=='Comparateur de transp
             for x in sorted(rows,key=lambda x: (x['price'] is None,x['price'] or 0) if sort=='Prix' else x['duration'] if sort=='Durée' else str(x['departure'])):
                 with st.container(border=True):
                     st.markdown(v613.transport_card(x),unsafe_allow_html=True)
+                    if x.get('sections'):
+                        with st.expander('Détail du trajet'):
+                            for leg in x['sections']:
+                                st.write(f"{v612.time_label(leg.get('departure_date_time'))} — {leg.get('from',{}).get('name','')} → {leg.get('to',{}).get('name','')} · {v612.time_label(leg.get('arrival_date_time'))}")
+                                st.caption(leg.get('display_informations',{}).get('commercial_mode') or leg.get('mode') or leg.get('type',''))
                     if str(x.get('url','')).startswith('https://'): st.link_button('Réserver / vérifier',x['url'])
             for name,state in status.items(): st.caption(name+' : '+state)
             if not status: st.info('Horaires et offres non accessibles : aucun accès fournisseur actif.')
@@ -817,112 +829,6 @@ if section == '🚉 Mobilité & gares' and mobility_view=='Départs & arrivées 
                 else: st.caption('Horaires non renseignés.')
         except Exception: st.caption('Horaires d’ouverture momentanément indisponibles.')
     elif q.strip(): st.info('Aucune gare correspondante dans le catalogue disponible.')
-
-if section == '🏨 Hôtels':
-    st.title('Trouvez votre prochain séjour')
-    st.caption('Comparez les hébergements et préparez votre budget')
-    h1,h2,h3,h4,h5=st.columns([2.5,1.3,1.3,0.8,0.8])
-    city=h1.text_input('Destination',value=st.session_state.get('tp_destination',''),key='tp_hotel_dest')
-    hotel_country=""
-    if city.strip():
-        try:
-            options=cached_locations610(city,hotel_country)
-            if options:
-                selected_geo=st.selectbox('Destination identifiée',options,format_func=lambda p: f"{p['name']} · {p.get('admin1','')} · {p.get('country','')}")
-                hotel_country=selected_geo.get('country',hotel_country)
-            else: selected_geo=None
-        except Exception: selected_geo=None
-    else: selected_geo=None
-    start=h2.date_input('Arrivée',value=date.today(),min_value=date.today())
-    end=h3.date_input('Départ',value=start+timedelta(days=1),min_value=start+timedelta(days=1))
-    adults=h4.number_input('Adultes',1,20,1); rooms=h5.number_input('Chambres',1,10,1)
-    nights=(end-start).days
-    with st.expander('Budget prévisionnel'):
-        budget=st.number_input('Budget par chambre et par nuit (€)',0,10000,100)
-        transport=st.number_input('Budget transport total (€)',0,100000,0)
-        extras=st.number_input('Restauration et activités (€)',0,100000,0)
-        st.metric('Budget estimatif du séjour',f'{nights*rooms*budget+transport+extras} €')
-    token=st.secrets.get('BOOKING_API_KEY','')
-    affiliate=st.secrets.get('BOOKING_AFFILIATE_ID','')
-    if token and affiliate:
-        booking_city=city.strip()+' / '+hotel_country.strip()
-        sandbox=bool(st.secrets.get('BOOKING_SANDBOX',False))
-        if sandbox: st.warning('Booking.com : environnement de test, offres non commerciales.')
-        sig=(booking_city,str(start),str(end),adults,rooms,sandbox)
-        if st.button('Rechercher sur Booking.com',type='primary'):
-            st.session_state.pop('booking68',None)
-            try:
-                geo=selected_geo or v610.geocode(city,hotel_country)
-                if not geo: raise ValueError("Destination non identifiée")
-                base=v68.criteria(0,start,end,adults,rooms)
-                base.pop("city")
-                base=v69.booking_coordinates(base,geo)
-                result=v68.booking('accommodations/search',base,token,affiliate,sandbox)
-                st.session_state.booking68=(sig,base,result.get('data',[]))
-            except Exception as e: st.warning(str(e) if isinstance(e,ValueError) else 'Connexion Booking.com indisponible.')
-        saved=st.session_state.get('booking68')
-        if saved and saved[0]==sig:
-            base,results=saved[1:]
-            for item in results:
-                ident=item.get('id'); price=item.get('price') or {}
-                with st.container(border=True):
-                    st.write('Hébergement Booking.com · '+str(ident))
-                    st.write('Prix total : '+str(price.get('total','Non renseigné'))+' '+str(price.get('currency','')))
-                    if st.button('Vérifier les chambres',key='booking68_'+str(ident)):
-                        try: st.session_state['booking68_detail_'+str(ident)]=(sig,v68.booking('accommodations/availability',v68.availability_payload(base,[ident]),token,affiliate,sandbox).get('data',[]))
-                        except Exception: st.warning('Disponibilité non vérifiée.')
-                    detail=st.session_state.get('booking68_detail_'+str(ident))
-                    if detail and detail[0]==sig:
-                        for entry in detail[1]:
-                            for product in entry.get('products',[]):
-                                st.write('Chambre : '+str(product.get('room','Non renseignée')))
-                                st.write('Prix : '+str(product.get('price',{}).get('total','Non renseigné')))
-                    url=item.get('url','')
-                    if not sandbox and isinstance(url,str) and url.startswith('https://'): st.link_button('Réserver sur Booking.com',url)
-    if st.button('Rechercher les hébergements',type='primary') and city.strip() and nights>0:
-        endpoint=st.secrets.get('HOTEL_API_URL',''); jobs={}
-        if endpoint: jobs['Partenaire hébergement']=lambda: v63.partner(endpoint,st.secrets.get('HOTEL_API_TOKEN',''),dict(city=city,checkin=str(start),checkout=str(end),adults=adults,rooms=rooms))
-        with st.spinner('Recherche…'): rows,status=v63.aggregate(jobs)
-        try:
-            geo=selected_geo or v610.geocode(city,hotel_country)
-            st.session_state.hotel_geo65=v613.nearby(geo['latitude'],geo['longitude'],hotel=True) if geo else []
-            st.session_state.hotel_geo_error65='' if geo else 'Ville et pays non identifiés.'
-        except Exception:
-            st.session_state.hotel_geo65=[]; st.session_state.hotel_geo_error65='Annuaire géographique temporairement indisponible.'
-        st.session_state.hotel_search_signature=(adults,rooms,hotel_country)
-        st.session_state.tp63_hotels=(v63.clean_offers(rows,True),status,city,str(start),str(end))
-    if 'tp63_hotels' in st.session_state and st.session_state.tp63_hotels[2:]==(city,str(start),str(end)) and st.session_state.get('hotel_search_signature')==(adults,rooms,hotel_country):
-        rows,status,c,ds,de=st.session_state.tp63_hotels; st.caption(f'{c} · {ds} → {de}')
-        if not rows: st.info('Aucun hébergement récupéré ; disponibilité inconnue.')
-        max_price=st.number_input('Prix maximum affiché (€ ; 0 = sans limite)',0,100000,0)
-        for x in sorted((x for x in rows if not max_price or x['price'] is None or x['price']<=max_price),key=lambda x:(x['price'] is None,x['price'] or 0)):
-            with st.container(border=True):
-                a,b=st.columns([1,3]);
-                if str(x.get('photo','')).startswith('https://'): a.image(x['photo'])
-                b.subheader(str(x['name'])); b.caption(str(x['provider']))
-                if x.get('rating') is not None: b.write('Note : '+str(x['rating']))
-                b.write('Prix inconnu' if x['price'] is None else f"{x['price']:.2f} € · {x.get('price_basis','Base tarifaire non précisée')}")
-                b.caption(str(x.get('availability','Non vérifiée')))
-                if str(x.get('url','')).startswith('https://'): b.link_button('Réserver / vérifier',x['url'])
-        for name,state in status.items(): st.caption(name+' : '+state)
-        if not status: st.info('Tarifs et disponibilités non accessibles : accès commercial non configuré.')
-        if st.session_state.get('hotel_geo65'):
-            st.subheader('Hébergements référencés autour de la ville')
-            st.caption('Annuaire OpenStreetMap — aucune disponibilité ni aucun tarif vérifiés.')
-            hotels_geo=st.session_state.hotel_geo65
-            map_h=folium.Map(location=[sum(h['lat'] for h in hotels_geo)/len(hotels_geo),sum(h['lon'] for h in hotels_geo)/len(hotels_geo)],zoom_start=13)
-            for h in hotels_geo:
-                folium.Marker([h['lat'],h['lon']],tooltip=html.escape(h['name'])).add_to(map_h)
-            left,right=st.columns([3,2])
-            with right: components.html(map_h._repr_html_(),height=450)
-            for h in hotels_geo:
-                with left.container(border=True):
-                    st.markdown('**'+h['name']+'**'); st.caption(f"{h['distance']:.1f} km du centre · {h['kind']}")
-                    st.caption('Tarif et disponibilité non vérifiés')
-                    st.link_button('Localiser',h['url'])
-        elif st.session_state.get('hotel_geo_error65'): st.caption(st.session_state.hotel_geo_error65)
-    if city.strip() and nights>0:
-        with st.expander('Accès de secours'): st.link_button('Booking.com',v62.booking_link(', '.join(filter(None,[city,hotel_country])),start,end,adults,rooms))
 
 if section == '💡 Idées':
     st.title('🌍 Explorer le monde')
@@ -1018,7 +924,7 @@ if section == '💡 Idées':
                         if v62.key(place['name']) in seen: continue
                         seen.add(v62.key(place['name']))
                         st.markdown(f"- [{place['name']}]({place['url']}) · {place['distance']:.1f} km du centre")
-                    if enriched['places']: st.caption('© contributeurs OpenStreetMap · rayon 8 km')
+                    if enriched['places']: st.caption('Sources : OpenStreetMap / Wikidata · rayon 8 km')
                     if len(seen)<4: st.caption('Données touristiques partielles.')
                 if st.button('♡ Ajouter à mes envies', key='idea_' + country + '_' + cityname):
                     item = {
